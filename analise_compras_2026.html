@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Análise Temporal de Compras 2026 — Notas Fiscais RS</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-soft: #dbeafe;
+      --green: #059669;
+      --green-soft: #d1fae5;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      font-size: 14px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: linear-gradient(135deg, #2563eb, #0d9488);
+    }
+    .brand h1 { font-size: 16px; margin: 0; font-weight: 700; }
+    .brand span { font-size: 12px; color: var(--muted); }
+    .nav { display: flex; flex-wrap: wrap; gap: 6px; }
+    .nav a {
+      text-decoration: none;
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 12.5px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      transition: all 0.15s;
+    }
+    .nav a:hover { background: var(--surface-alt); color: var(--text); }
+
+    .container { max-width: 1380px; margin: 0 auto; padding: 24px; }
+    section { margin-bottom: 36px; scroll-margin-top: 72px; }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .section-head h2 { margin: 0; font-size: 20px; font-weight: 700; }
+    .section-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+    .info-banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      border-radius: var(--radius);
+      padding: 11px 16px;
+      font-size: 13px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .kpi-value { font-size: 22px; font-weight: 700; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    .card-title { font-size: 15px; font-weight: 700; margin: 0 0 4px; }
+    .card-sub { font-size: 12.5px; color: var(--muted); margin: 0 0 14px; }
+
+    .btn-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn:hover { background: var(--surface-alt); }
+    .btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .chart-box { position: relative; height: 340px; width: 100%; }
+    .chart-box-sm { position: relative; height: 270px; width: 100%; }
+
+    .mom-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .mom-pill {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+    .mom-pill .m-name { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+    .mom-pill .m-val { font-size: 13px; font-weight: 700; margin: 2px 0; font-variant-numeric: tabular-nums; }
+    .mom-pill .m-delta { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 99px; display: inline-block; }
+    .delta-up { background: var(--red-soft); color: var(--red); }
+    .delta-down { background: var(--green-soft); color: var(--green); }
+    .delta-flat { background: #e2e8f0; color: #475569; }
+
+    .cat-filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; align-items: center; }
+    .cat-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+      opacity: 0.52;
+      transition: all 0.15s;
+    }
+    .cat-pill.active { opacity: 1; font-weight: 600; border-color: #94a3b8; background: #f8fafc; }
+    .cat-swatch { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th {
+      background: var(--surface-alt);
+      font-weight: 600;
+      color: #334155;
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+    }
+    th.num, td.num { text-align: right; }
+    tbody tr:hover td { background: #f8fafc; }
+    tr.clickable { cursor: pointer; }
+    tr.selected-row td { outline: 1px solid var(--accent); background: #eff6ff !important; }
+
+    .heat-cell {
+      text-align: right;
+      border-radius: 4px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-amber { background: var(--amber-soft); color: #92400e; }
+    .badge-blue { background: var(--accent-soft); color: #1e40af; }
+    .badge-red { background: var(--red-soft); color: #991b1b; }
+    .badge-green { background: var(--green-soft); color: #065f46; }
+
+    .cat-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .cat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.12s;
+    }
+    .cat-card:hover { transform: translateY(-2px); border-color: #94a3b8; }
+    .cat-card.selected { border: 2px solid var(--accent); background: #f8fbff; }
+    .cat-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+    .cat-card-title { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 7px; }
+    .cat-card-val { font-weight: 700; font-size: 15px; white-space: nowrap; }
+    .mini-stack {
+      height: 8px; border-radius: 999px; background: var(--surface-alt);
+      overflow: hidden; display: flex; margin: 10px 0;
+    }
+    .cat-top-list { list-style: none; padding: 0; margin: 0; font-size: 12px; }
+    .cat-top-list li { display: flex; justify-content: space-between; padding: 2px 0; color: #334155; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+    .spike-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; }
+    .spike-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--amber);
+      border-radius: 10px;
+      padding: 13px 15px;
+      box-shadow: var(--shadow);
+    }
+    .spike-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .spike-drivers { font-size: 12px; color: #475569; margin-top: 6px; }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    input[type="search"], select {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    input[type="search"] { min-width: 260px; flex: 1; max-width: 420px; }
+
+    .footnote { font-size: 12px; color: var(--muted); margin-top: 10px; }
+    th.sortable { cursor: pointer; }
+    th.sortable:hover { background: #e2e8f0; }
+
+    @media (max-width: 720px) {
+      .container { padding: 14px; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>Análise Temporal de Compras 2026</h1>
+        <span>Jan–Nov 2026 · SEFAZ RS / Nota Fiscal Gaúcha</span>
+      </div>
+    </div>
+    <nav class="nav">
+      <a href="#visao-geral">Visão Geral</a>
+      <a href="#por-categoria">Por Categoria</a>
+      <a href="#destaques">Destaques</a>
+      <a href="#variacoes">Grandes Variações</a>
+      <a href="#precos">Preços Unitários</a>
+      <a href="#produtos">Todos os Produtos</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div id="offline-warn" class="info-banner" style="display:none; background:#fef3c7; border-color:#fcd34d; color:#92400e;">
+      <span>Chart.js não pôde ser carregado (modo offline). Todos os quadros, matrizes de calor, sparklines e rankings continuam funcionando normalmente.</span>
+    </div>
+
+    <div class="info-banner" id="coverage-banner"></div>
+
+    <!-- 1. VISÃO GERAL -->
+    <section id="visao-geral">
+      <div class="section-head">
+        <div>
+          <h2>1. Visão Geral e Evolução Mensal (Jan–Nov 2026)</h2>
+          <p>Comportamento do gasto ao longo dos 11 meses, descontos obtidos e variação mês a mês.</p>
+        </div>
+        <div class="btn-group" id="main-chart-modes">
+          <button class="btn active" data-mode="gross">Bruto dos Itens + Descontos</button>
+          <button class="btn" data-mode="net">Total Líquido CSV (122 notas)</button>
+          <button class="btn" data-mode="volume">Qtd de Itens e Notas</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="card">
+        <div class="chart-box"><canvas id="mainMonthlyChart"></canvas></div>
+        <div class="mom-strip" id="mom-strip"></div>
+      </div>
+    </section>
+
+    <!-- 2. ANÁLISE TEMPORAL POR CATEGORIA -->
+    <section id="por-categoria">
+      <div class="section-head">
+        <div>
+          <h2>2. Análise Temporal por Categoria de Produtos</h2>
+          <p>Evolução das 13 categorias mês a mês. Clique nas categorias ou em qualquer linha da matriz para investigar.</p>
+        </div>
+        <div class="btn-group" id="cat-chart-type">
+          <button class="btn active" data-type="bar">Barras Empilhadas</button>
+          <button class="btn" data-type="line">Linhas Comparativas</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <div class="cat-filter-bar" id="cat-filter-bar"></div>
+        <div class="chart-box"><canvas id="categoryMonthlyChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Matriz Categoria × Mês (Mapa de Calor)</h3>
+        <p class="card-sub">A intensidade da cor destaca os meses de pico dentro de cada categoria. Clique em uma categoria para abrir o detalhamento abaixo.</p>
+        <div class="table-wrap" id="heatmap-container"></div>
+      </div>
+    </section>
+
+    <!-- 3. DESTAQUES DENTRO DE CADA CATEGORIA -->
+    <section id="destaques">
+      <div class="section-head">
+        <div>
+          <h2>3. Produtos que se Destacam por Categoria</h2>
+          <p>Líderes de gasto em cada categoria e painel interativo de detalhamento por produto.</p>
+        </div>
+      </div>
+
+      <div class="cat-cards-grid" id="cat-cards-grid"></div>
+
+      <div class="card" id="drilldown-panel">
+        <div class="section-head" style="margin-bottom:12px;">
+          <div>
+            <h3 class="card-title" id="drill-title">Detalhamento da Categoria</h3>
+            <p class="card-sub" id="drill-sub" style="margin-bottom:0;"></p>
+          </div>
+          <select id="drill-select"></select>
+        </div>
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div><div class="chart-box-sm"><canvas id="drillBarChart"></canvas></div></div>
+          <div><div class="chart-box-sm"><canvas id="drillLineChart"></canvas></div></div>
+        </div>
+        <div class="table-wrap" id="drill-table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- 4. GRANDES VARIAÇÕES -->
+    <section id="variacoes">
+      <div class="section-head">
+        <div>
+          <h2>4. Grandes Variações e Anomalias em 2026</h2>
+          <p>Picos de categoria acima da média, maiores saltos mês a mês e compras individuais fora da curva.</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <h3 class="card-title">Maiores Picos por Categoria vs Média Mensal (≥ 1,75× a média)</h3>
+        <p class="card-sub">Mostra exatamente quais produtos explicam cada explosão de gasto em um determinado mês.</p>
+        <div class="spike-grid" id="spike-grid"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 class="card-title">Maiores Saltos e Quedas Mês contra Mês</h3>
+          <p class="card-sub">Oscilações totais mais fortes entre meses consecutivos e as categorias que puxaram a mudança.</p>
+          <div class="table-wrap" id="mom-swings-wrap"></div>
+        </div>
+        <div class="card">
+          <h3 class="card-title">Top 8 Maiores Compras Individuais</h3>
+          <p class="card-sub">Notas fiscais de maior valor líquido e seus principais itens.</p>
+          <div class="table-wrap" id="top-receipts-wrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. VARIAÇÕES DE PREÇO UNITÁRIO -->
+    <section id="precos">
+      <div class="section-head">
+        <div>
+          <h2>5. Grandes Variações de Preço Unitário em 2026</h2>
+          <p>Produtos recorrentes (≥ 4 compras em ≥ 2 meses) com maior amplitude entre menor e maior preço unitário pago.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="controls-row">
+            <label for="price-select" style="font-weight:600; font-size:13px;">Curva de preço:</label>
+            <select id="price-select" style="flex:1;"></select>
+          </div>
+          <div class="chart-box-sm"><canvas id="priceHistoryChart"></canvas></div>
+          <p class="footnote">
+            Nota metodológica: itens vendidos por <code>un</code> cuja descrição truncada mistura embalagens distintas (ex.: <em>QUEIJO MUSSARELA FAT</em> fracionado 150g vs bandeja 1kg, ou <em>SAB BARRA ANTIBAC RE</em> unitário vs pack múltiplo) foram filtrados do ranking de inflação para evitar falsos picos.
+          </p>
+        </div>
+        <div class="card">
+          <h3 class="card-title">Ranking de Oscilação de Preço (clique para ver o gráfico)</h3>
+          <div class="table-wrap" style="max-height:360px; overflow-y:auto;" id="price-table-wrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. EXPLORADOR COMPLETO -->
+    <section id="produtos">
+      <div class="section-head">
+        <div>
+          <h2>6. Explorador Completo dos 142 Produtos Agrupados</h2>
+          <p>Busque, filtre por categoria e ordene por gasto, frequência ou tendência mensal.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="controls-row">
+          <input type="search" id="prod-search" placeholder="Buscar produto ou descrição original (ex.: queijo, coca, café)..." />
+          <select id="prod-cat-filter"><option value="">Todas as categorias (13)</option></select>
+          <span id="prod-count-badge" class="badge badge-blue"></span>
+        </div>
+        <div class="table-wrap" style="max-height:520px; overflow-y:auto;" id="all-products-wrap"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DATA = {"kpis": {"total_gross_items": 18294.13, "total_net_nfce": 17319.82, "total_net_csv": 17936.72, "total_discounts": 974.31, "avg_monthly_gross": 1663.1, "avg_monthly_net_csv": 1630.61, "total_items": 1247, "total_notes_csv": 122, "nfce_extracted": 112, "pending_mod55_count": 9, "pending_mod55_val": 390.21, "failed_nfce_count": 1, "failed_nfce_val": 226.69, "peak_month": {"month": "2026-11", "label": "Nov/26", "gross_items": 2873.86, "net_csv": 2661.23, "net_nfce": 2661.23, "discounts": 212.63, "item_count": 140, "note_count": 15, "nfce_count": 15, "ticket_medio": 191.59, "mom_diff": 1443.51, "mom_pct": 100.9}, "low_month": {"month": "2026-02", "label": "Fev/26", "gross_items": 722.4, "net_csv": 720.72, "net_nfce": 720.72, "discounts": 1.68, "item_count": 87, "note_count": 7, "nfce_count": 7, "ticket_medio": 103.2, "mom_diff": -474.91, "mom_pct": -39.7}, "total_categories": 13, "total_grouped_products": 142}, "months": ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"], "month_labels": ["Jan/26", "Fev/26", "Mar/26", "Abr/26", "Mai/26", "Jun/26", "Jul/26", "Ago/26", "Set/26", "Out/26", "Nov/26"], "monthly_series": [{"month": "2026-01", "label": "Jan/26", "gross_items": 1197.31, "net_csv": 1275.05, "net_nfce": 1197.31, "discounts": 0.0, "item_count": 98, "note_count": 14, "nfce_count": 12, "ticket_medio": 99.78, "mom_diff": null, "mom_pct": null}, {"month": "2026-02", "label": "Fev/26", "gross_items": 722.4, "net_csv": 720.72, "net_nfce": 720.72, "discounts": 1.68, "item_count": 87, "note_count": 7, "nfce_count": 7, "ticket_medio": 103.2, "mom_diff": -474.91, "mom_pct": -39.7}, {"month": "2026-03", "label": "Mar/26", "gross_items": 1303.02, "net_csv": 1333.62, "net_nfce": 1300.22, "discounts": 2.8, "item_count": 106, "note_count": 8, "nfce_count": 7, "ticket_medio": 186.15, "mom_diff": 580.62, "mom_pct": 80.4}, {"month": "2026-04", "label": "Abr/26", "gross_items": 1986.0, "net_csv": 1857.24, "net_nfce": 1857.24, "discounts": 128.76, "item_count": 137, "note_count": 11, "nfce_count": 11, "ticket_medio": 180.55, "mom_diff": 682.98, "mom_pct": 52.4}, {"month": "2026-05", "label": "Mai/26", "gross_items": 1241.57, "net_csv": 1227.77, "net_nfce": 1146.12, "discounts": 95.45, "item_count": 68, "note_count": 9, "nfce_count": 7, "ticket_medio": 177.37, "mom_diff": -744.43, "mom_pct": -37.5}, {"month": "2026-06", "label": "Jun/26", "gross_items": 2177.5, "net_csv": 2087.67, "net_nfce": 2052.26, "discounts": 125.24, "item_count": 127, "note_count": 10, "nfce_count": 9, "ticket_medio": 241.94, "mom_diff": 935.93, "mom_pct": 75.4}, {"month": "2026-07", "label": "Jul/26", "gross_items": 1700.62, "net_csv": 1745.8, "net_nfce": 1583.79, "discounts": 116.83, "item_count": 111, "note_count": 11, "nfce_count": 8, "ticket_medio": 212.58, "mom_diff": -476.88, "mom_pct": -21.9}, {"month": "2026-08", "label": "Ago/26", "gross_items": 1927.45, "net_csv": 1812.17, "net_nfce": 1812.17, "discounts": 115.28, "item_count": 138, "note_count": 13, "nfce_count": 13, "ticket_medio": 148.27, "mom_diff": 226.83, "mom_pct": 13.3}, {"month": "2026-09", "label": "Set/26", "gross_items": 1734.05, "net_csv": 1866.53, "net_nfce": 1639.84, "discounts": 94.21, "item_count": 127, "note_count": 12, "nfce_count": 11, "ticket_medio": 157.64, "mom_diff": -193.4, "mom_pct": -10.0}, {"month": "2026-10", "label": "Out/26", "gross_items": 1430.35, "net_csv": 1348.92, "net_nfce": 1348.92, "discounts": 81.43, "item_count": 108, "note_count": 12, "nfce_count": 12, "ticket_medio": 119.2, "mom_diff": -303.7, "mom_pct": -17.5}, {"month": "2026-11", "label": "Nov/26", "gross_items": 2873.86, "net_csv": 2661.23, "net_nfce": 2661.23, "discounts": 212.63, "item_count": 140, "note_count": 15, "nfce_count": 15, "ticket_medio": 191.59, "mom_diff": 1443.51, "mom_pct": 100.9}], "categories": [{"name": "Carnes, Aves e Peixes", "color": "#2563eb", "total": 3182.31, "share": 0.174, "purchases": 137, "monthly": [144.21, 127.48, 362.1, 515.67, 169.01, 489.63, 424.61, 279.06, 193.82, 69.06, 407.66], "avg_monthly": 289.3, "max_month": "2026-04", "max_label": "Abr/26", "max_val": 515.67, "min_active": 69.06, "peak_ratio": 1.78, "cv_pct": 54.5, "products": [{"produto": "Frango", "spend": 1130.37, "share_of_cat": 0.3552, "purchases": 41, "qty": 56.398, "monthly": [52.18, 72.97, 150.6, 111.44, 39.78, 176.21, 146.93, 94.96, 110.6, 37.98, 136.72], "is_standout": true}, {"produto": "Carne Bovina", "spend": 623.67, "share_of_cat": 0.196, "purchases": 23, "qty": 14.44, "monthly": [63.96, 0.0, 96.43, 252.85, 44.36, 58.18, 39.39, 29.15, 0.0, 0.0, 39.35], "is_standout": false}, {"produto": "Atum", "spend": 585.85, "share_of_cat": 0.1841, "purchases": 24, "qty": 55.0, "monthly": [28.07, 39.56, 26.97, 75.92, 28.97, 71.92, 56.15, 106.61, 72.14, 26.18, 53.36], "is_standout": false}, {"produto": "Linguiça", "spend": 279.3, "share_of_cat": 0.0878, "purchases": 18, "qty": 12.904, "monthly": [0.0, 0.0, 37.88, 16.9, 18.89, 57.55, 71.55, 12.85, 0.0, 0.0, 63.68], "is_standout": false}, {"produto": "Empanado de Frango", "spend": 224.62, "share_of_cat": 0.0706, "purchases": 8, "qty": 13.0, "monthly": [0.0, 0.0, 27.39, 0.0, 27.39, 27.39, 24.99, 24.99, 0.0, 4.9, 87.57], "is_standout": false}, {"produto": "Carne Suína", "spend": 111.69, "share_of_cat": 0.0351, "purchases": 11, "qty": 6.38, "monthly": [0.0, 0.0, 22.83, 12.94, 0.0, 54.33, 10.51, 0.0, 11.08, 0.0, 0.0], "is_standout": false}, {"produto": "Peixe", "spend": 85.68, "share_of_cat": 0.0269, "purchases": 3, "qty": 3.0, "monthly": [0.0, 0.0, 0.0, 39.89, 0.0, 27.89, 17.9, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Salsicha", "spend": 71.28, "share_of_cat": 0.0224, "purchases": 4, "qty": 6.738, "monthly": [0.0, 0.0, 0.0, 5.73, 9.62, 0.0, 28.95, 0.0, 0.0, 0.0, 26.98], "is_standout": false}, {"produto": "Bacon", "spend": 69.85, "share_of_cat": 0.0219, "purchases": 5, "qty": 1.344, "monthly": [0.0, 14.95, 0.0, 0.0, 0.0, 16.16, 28.24, 10.5, 0.0, 0.0, 0.0], "is_standout": false}], "leader": {"produto": "Frango", "spend": 1130.37, "share_of_cat": 0.3552, "purchases": 41, "qty": 56.398, "monthly": [52.18, 72.97, 150.6, 111.44, 39.78, 176.21, 146.93, 94.96, 110.6, 37.98, 136.72], "is_standout": true}}, {"name": "Mercearia e Despensa", "color": "#0d9488", "total": 2032.02, "share": 0.1111, "purchases": 196, "monthly": [105.61, 80.73, 186.02, 132.96, 99.22, 238.52, 208.12, 353.23, 233.82, 222.2, 171.59], "avg_monthly": 184.73, "max_month": "2026-08", "max_label": "Ago/26", "max_val": 353.23, "min_active": 80.73, "peak_ratio": 1.91, "cv_pct": 42.9, "products": [{"produto": "Tapioca / Goma de Mandioca", "spend": 390.98, "share_of_cat": 0.1924, "purchases": 28, "qty": 42.0, "monthly": [5.99, 13.98, 22.98, 28.97, 12.39, 62.93, 56.95, 75.9, 40.95, 33.97, 35.97], "is_standout": false}, {"produto": "Batata Palha", "spend": 286.42, "share_of_cat": 0.141, "purchases": 25, "qty": 33.0, "monthly": [0.0, 7.99, 9.89, 26.57, 58.74, 51.33, 43.51, 26.97, 43.44, 17.98, 0.0], "is_standout": false}, {"produto": "Conservas e Enlatados", "spend": 195.14, "share_of_cat": 0.096, "purchases": 27, "qty": 38.0, "monthly": [17.87, 16.11, 7.58, 10.57, 0.0, 9.87, 13.06, 38.71, 12.37, 41.65, 27.35], "is_standout": false}, {"produto": "Tempero e Caldo", "spend": 189.78, "share_of_cat": 0.0934, "purchases": 23, "qty": 28.0, "monthly": [28.87, 0.0, 71.31, 7.82, 0.0, 17.76, 7.17, 27.29, 29.56, 0.0, 0.0], "is_standout": false}, {"produto": "Macarrão", "spend": 164.89, "share_of_cat": 0.0811, "purchases": 15, "qty": 26.0, "monthly": [0.0, 7.99, 23.97, 34.46, 9.58, 21.16, 22.18, 15.98, 19.58, 0.0, 9.99], "is_standout": false}, {"produto": "Maionese", "spend": 145.79, "share_of_cat": 0.0717, "purchases": 9, "qty": 10.0, "monthly": [0.0, 0.0, 14.37, 0.0, 0.0, 10.99, 15.98, 23.49, 22.99, 34.98, 22.99], "is_standout": false}, {"produto": "Macarrão Instantâneo", "spend": 126.04, "share_of_cat": 0.062, "purchases": 11, "qty": 46.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 12.45, 10.76, 25.91, 9.96, 15.15, 51.81], "is_standout": false}, {"produto": "Arroz", "spend": 119.11, "share_of_cat": 0.0586, "purchases": 9, "qty": 9.0, "monthly": [23.89, 12.48, 5.49, 13.99, 0.0, 13.99, 13.99, 29.99, 0.0, 5.29, 0.0], "is_standout": false}, {"produto": "Ketchup", "spend": 118.81, "share_of_cat": 0.0585, "purchases": 9, "qty": 9.0, "monthly": [0.0, 0.0, 12.99, 0.0, 0.0, 22.48, 13.99, 26.78, 11.99, 14.79, 15.79], "is_standout": false}, {"produto": "Extrato e Molho de Tomate", "spend": 77.54, "share_of_cat": 0.0382, "purchases": 16, "qty": 25.0, "monthly": [0.0, 6.29, 5.94, 0.0, 4.76, 9.58, 3.57, 13.17, 14.7, 11.84, 7.69], "is_standout": false}, {"produto": "Óleo e Azeite", "spend": 61.93, "share_of_cat": 0.0305, "purchases": 5, "qty": 6.0, "monthly": [28.99, 0.0, 11.5, 0.0, 6.99, 0.0, 6.96, 0.0, 7.49, 0.0, 0.0], "is_standout": false}, {"produto": "Molho Shoyu", "spend": 52.26, "share_of_cat": 0.0257, "purchases": 4, "qty": 4.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 10.68, 20.79, 20.79, 0.0], "is_standout": false}, {"produto": "Vinagre", "spend": 24.77, "share_of_cat": 0.0122, "purchases": 3, "qty": 3.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8.79, 0.0, 15.98, 0.0], "is_standout": false}, {"produto": "Mostarda", "spend": 23.28, "share_of_cat": 0.0115, "purchases": 2, "qty": 2.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 2.49, 0.0, 20.79, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Molhos Diversos", "spend": 22.48, "share_of_cat": 0.0111, "purchases": 2, "qty": 2.0, "monthly": [0.0, 15.89, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.59, 0.0], "is_standout": false}, {"produto": "Açúcar", "spend": 13.76, "share_of_cat": 0.0068, "purchases": 4, "qty": 4.0, "monthly": [0.0, 0.0, 0.0, 3.59, 3.49, 3.49, 0.0, 0.0, 0.0, 3.19, 0.0], "is_standout": false}, {"produto": "Farinha e Farofa", "spend": 9.06, "share_of_cat": 0.0045, "purchases": 2, "qty": 2.0, "monthly": [0.0, 0.0, 0.0, 0.0, 3.27, 0.0, 0.0, 5.79, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Uva Passa", "spend": 6.99, "share_of_cat": 0.0034, "purchases": 1, "qty": 1.0, "monthly": [0.0, 0.0, 0.0, 6.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Sal", "spend": 2.99, "share_of_cat": 0.0015, "purchases": 1, "qty": 1.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.99, 0.0, 0.0, 0.0], "is_standout": false}], "leader": {"produto": "Tapioca / Goma de Mandioca", "spend": 390.98, "share_of_cat": 0.1924, "purchases": 28, "qty": 42.0, "monthly": [5.99, 13.98, 22.98, 28.97, 12.39, 62.93, 56.95, 75.9, 40.95, 33.97, 35.97], "is_standout": false}}, {"name": "Bebidas", "color": "#0891b2", "total": 2002.4, "share": 0.1095, "purchases": 99, "monthly": [53.4, 0.0, 188.97, 240.45, 119.42, 158.49, 189.13, 259.94, 235.77, 298.25, 258.58], "avg_monthly": 182.04, "max_month": "2026-10", "max_label": "Out/26", "max_val": 298.25, "min_active": 53.4, "peak_ratio": 1.64, "cv_pct": 50.9, "products": [{"produto": "Água Mineral", "spend": 750.9, "share_of_cat": 0.375, "purchases": 36, "qty": 736.0, "monthly": [4.99, 0.0, 70.32, 115.16, 43.68, 83.16, 71.28, 93.15, 113.76, 53.4, 102.0], "is_standout": true}, {"produto": "Vinho", "spend": 473.92, "share_of_cat": 0.2367, "purchases": 17, "qty": 20.0, "monthly": [26.89, 0.0, 21.89, 79.16, 43.78, 20.29, 72.79, 138.34, 39.79, 30.99, 0.0], "is_standout": false}, {"produto": "Cerveja", "spend": 308.22, "share_of_cat": 0.1539, "purchases": 6, "qty": 60.0, "monthly": [0.0, 0.0, 56.28, 0.0, 0.0, 23.16, 5.4, 0.0, 0.0, 164.7, 58.68], "is_standout": false}, {"produto": "Refrigerante", "spend": 143.9, "share_of_cat": 0.0719, "purchases": 11, "qty": 34.0, "monthly": [0.0, 0.0, 22.98, 0.0, 7.99, 15.99, 10.39, 5.39, 18.48, 10.99, 51.69], "is_standout": false}, {"produto": "Energético", "spend": 117.35, "share_of_cat": 0.0586, "purchases": 11, "qty": 15.0, "monthly": [8.49, 0.0, 0.0, 28.47, 23.97, 0.0, 15.98, 8.97, 8.99, 10.49, 11.99], "is_standout": false}, {"produto": "Chá / Mate", "spend": 90.22, "share_of_cat": 0.0451, "purchases": 8, "qty": 8.0, "monthly": [0.0, 0.0, 0.0, 13.29, 0.0, 15.89, 13.29, 14.09, 14.09, 8.69, 10.88], "is_standout": false}, {"produto": "Suco", "spend": 64.08, "share_of_cat": 0.032, "purchases": 6, "qty": 6.0, "monthly": [13.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 14.68, 18.99, 17.38], "is_standout": false}, {"produto": "Água de Coco", "spend": 47.85, "share_of_cat": 0.0239, "purchases": 3, "qty": 5.0, "monthly": [0.0, 0.0, 17.5, 4.37, 0.0, 0.0, 0.0, 0.0, 25.98, 0.0, 0.0], "is_standout": false}, {"produto": "Bebida Vegetal", "spend": 5.96, "share_of_cat": 0.003, "purchases": 1, "qty": 2.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 5.96], "is_standout": false}], "leader": {"produto": "Água Mineral", "spend": 750.9, "share_of_cat": 0.375, "purchases": 36, "qty": 736.0, "monthly": [4.99, 0.0, 70.32, 115.16, 43.68, 83.16, 71.28, 93.15, 113.76, 53.4, 102.0], "is_standout": true}}, {"name": "Doces e Snacks", "color": "#db2777", "total": 1827.54, "share": 0.0999, "purchases": 178, "monthly": [60.26, 36.76, 56.86, 141.13, 85.2, 245.95, 186.41, 217.52, 318.48, 215.42, 263.55], "avg_monthly": 166.14, "max_month": "2026-09", "max_label": "Set/26", "max_val": 318.48, "min_active": 36.76, "peak_ratio": 1.92, "cv_pct": 57.6, "products": [{"produto": "Chocolate / Bombom", "spend": 795.93, "share_of_cat": 0.4355, "purchases": 81, "qty": 114.0, "monthly": [36.28, 30.27, 38.14, 98.98, 53.52, 118.98, 73.58, 111.28, 129.89, 64.02, 40.99], "is_standout": true}, {"produto": "Biscoito / Cookie", "spend": 537.5, "share_of_cat": 0.2941, "purchases": 55, "qty": 83.0, "monthly": [20.89, 6.49, 0.0, 15.28, 31.68, 28.87, 30.44, 71.8, 109.89, 114.96, 107.2], "is_standout": false}, {"produto": "Sorvete", "spend": 174.74, "share_of_cat": 0.0956, "purchases": 6, "qty": 7.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 71.96, 0.0, 0.0, 0.0, 0.0, 102.78], "is_standout": false}, {"produto": "Salgadinho / Chips", "spend": 145.36, "share_of_cat": 0.0795, "purchases": 6, "qty": 10.0, "monthly": [0.0, 0.0, 0.0, 7.99, 0.0, 0.0, 44.97, 7.99, 68.72, 15.69, 0.0], "is_standout": false}, {"produto": "Bala e Chiclete", "spend": 77.89, "share_of_cat": 0.0426, "purchases": 19, "qty": 21.0, "monthly": [3.09, 0.0, 8.78, 2.99, 0.0, 0.0, 14.05, 10.97, 9.98, 20.75, 7.28], "is_standout": false}, {"produto": "Doces de Padaria", "spend": 33.13, "share_of_cat": 0.0181, "purchases": 3, "qty": 1.348, "monthly": [0.0, 0.0, 6.99, 0.0, 0.0, 26.14, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Amendoim e Castanhas", "spend": 28.87, "share_of_cat": 0.0158, "purchases": 3, "qty": 3.0, "monthly": [0.0, 0.0, 0.0, 15.89, 0.0, 0.0, 6.99, 5.99, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Pão de Mel", "spend": 25.87, "share_of_cat": 0.0142, "purchases": 3, "qty": 3.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 16.38, 9.49, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Barra de Cereal / Nuts", "spend": 8.25, "share_of_cat": 0.0045, "purchases": 2, "qty": 2.0, "monthly": [0.0, 0.0, 2.95, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 5.3], "is_standout": false}], "leader": {"produto": "Chocolate / Bombom", "spend": 795.93, "share_of_cat": 0.4355, "purchases": 81, "qty": 114.0, "monthly": [36.28, 30.27, 38.14, 98.98, 53.52, 118.98, 73.58, 111.28, 129.89, 64.02, 40.99], "is_standout": true}}, {"name": "Frios e Laticínios", "color": "#d97706", "total": 1780.15, "share": 0.0973, "purchases": 131, "monthly": [132.37, 127.14, 123.95, 255.19, 90.37, 208.39, 145.8, 211.12, 152.18, 138.66, 194.98], "avg_monthly": 161.83, "max_month": "2026-04", "max_label": "Abr/26", "max_val": 255.19, "min_active": 90.37, "peak_ratio": 1.58, "cv_pct": 30.2, "products": [{"produto": "Queijo", "spend": 905.25, "share_of_cat": 0.5085, "purchases": 45, "qty": 30.713, "monthly": [104.8, 93.71, 51.15, 154.35, 9.97, 110.67, 74.78, 102.66, 74.08, 46.19, 82.89], "is_standout": true}, {"produto": "Bebida Láctea", "spend": 204.24, "share_of_cat": 0.1147, "purchases": 20, "qty": 26.0, "monthly": [0.0, 0.0, 0.0, 40.84, 14.58, 14.58, 22.57, 22.57, 23.98, 29.56, 35.56], "is_standout": false}, {"produto": "Mortadela", "spend": 178.69, "share_of_cat": 0.1004, "purchases": 16, "qty": 22.386, "monthly": [0.0, 0.0, 15.18, 23.37, 7.19, 24.3, 25.47, 22.55, 33.96, 8.69, 17.98], "is_standout": false}, {"produto": "Requeijão", "spend": 162.76, "share_of_cat": 0.0914, "purchases": 14, "qty": 14.0, "monthly": [15.68, 14.68, 24.68, 8.49, 7.69, 34.68, 17.99, 19.89, 0.0, 18.98, 0.0], "is_standout": false}, {"produto": "Leite", "spend": 120.94, "share_of_cat": 0.0679, "purchases": 18, "qty": 25.0, "monthly": [0.0, 13.26, 7.78, 0.0, 14.97, 14.97, 4.99, 5.19, 20.16, 19.86, 19.76], "is_standout": false}, {"produto": "Presunto e Apresuntado", "spend": 77.41, "share_of_cat": 0.0435, "purchases": 5, "qty": 9.0, "monthly": [0.0, 0.0, 0.0, 0.0, 11.69, 0.0, 0.0, 21.78, 0.0, 15.38, 28.56], "is_standout": false}, {"produto": "Creme de Leite", "spend": 39.91, "share_of_cat": 0.0224, "purchases": 5, "qty": 9.0, "monthly": [0.0, 5.49, 6.58, 13.16, 0.0, 9.19, 0.0, 5.49, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Manteiga", "spend": 22.98, "share_of_cat": 0.0129, "purchases": 2, "qty": 2.0, "monthly": [0.0, 0.0, 11.99, 0.0, 0.0, 0.0, 0.0, 10.99, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Leite Condensado", "spend": 21.57, "share_of_cat": 0.0121, "purchases": 2, "qty": 3.0, "monthly": [0.0, 0.0, 6.59, 14.98, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Doce de Leite", "spend": 20.72, "share_of_cat": 0.0116, "purchases": 2, "qty": 2.0, "monthly": [0.0, 0.0, 0.0, 0.0, 10.49, 0.0, 0.0, 0.0, 0.0, 0.0, 10.23], "is_standout": false}, {"produto": "Peito de Frango Defumado", "spend": 13.79, "share_of_cat": 0.0077, "purchases": 1, "qty": 1.0, "monthly": [0.0, 0.0, 0.0, 0.0, 13.79, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Iogurte", "spend": 11.89, "share_of_cat": 0.0067, "purchases": 1, "qty": 1.0, "monthly": [11.89, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}], "leader": {"produto": "Queijo", "spend": 905.25, "share_of_cat": 0.5085, "purchases": 45, "qty": 30.713, "monthly": [104.8, 93.71, 51.15, 154.35, 9.97, 110.67, 74.78, 102.66, 74.08, 46.19, 82.89], "is_standout": true}}, {"name": "Padaria e Café da Manhã", "color": "#7c3aed", "total": 1712.27, "share": 0.0936, "purchases": 107, "monthly": [87.46, 115.83, 43.66, 237.03, 65.87, 225.63, 184.08, 163.25, 229.15, 152.76, 207.55], "avg_monthly": 155.66, "max_month": "2026-04", "max_label": "Abr/26", "max_val": 237.03, "min_active": 43.66, "peak_ratio": 1.52, "cv_pct": 44.2, "products": [{"produto": "Café", "spend": 692.92, "share_of_cat": 0.4047, "purchases": 26, "qty": 31.0, "monthly": [32.89, 44.39, 0.0, 151.31, 27.9, 141.64, 66.57, 50.78, 102.56, 34.29, 40.59], "is_standout": true}, {"produto": "Pão", "spend": 539.57, "share_of_cat": 0.3151, "purchases": 46, "qty": 63.944, "monthly": [29.53, 47.95, 43.66, 57.34, 19.38, 57.81, 31.05, 56.0, 54.02, 39.62, 103.21], "is_standout": true}, {"produto": "Pasta de Amendoim", "spend": 119.26, "share_of_cat": 0.0697, "purchases": 6, "qty": 6.0, "monthly": [0.0, 0.0, 0.0, 0.0, 18.59, 0.0, 15.99, 42.49, 0.0, 19.9, 22.29], "is_standout": false}, {"produto": "Bolo / Cuca", "spend": 93.91, "share_of_cat": 0.0548, "purchases": 3, "qty": 2.48, "monthly": [0.0, 23.49, 0.0, 0.0, 0.0, 0.0, 52.49, 0.0, 17.93, 0.0, 0.0], "is_standout": false}, {"produto": "Wrap / Rap10", "spend": 68.92, "share_of_cat": 0.0403, "purchases": 5, "qty": 5.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 29.96, 38.96, 0.0], "is_standout": false}, {"produto": "Achocolatado", "spend": 65.15, "share_of_cat": 0.038, "purchases": 5, "qty": 5.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8.99, 19.69, 0.0, 36.47], "is_standout": false}, {"produto": "Mel", "spend": 46.17, "share_of_cat": 0.027, "purchases": 3, "qty": 3.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 26.18, 0.0, 0.0, 0.0, 19.99, 0.0], "is_standout": false}, {"produto": "Filtro de Café", "spend": 35.93, "share_of_cat": 0.021, "purchases": 7, "qty": 7.0, "monthly": [5.49, 0.0, 0.0, 10.48, 0.0, 0.0, 4.99, 4.99, 4.99, 0.0, 4.99], "is_standout": false}, {"produto": "Granola", "spend": 30.89, "share_of_cat": 0.018, "purchases": 2, "qty": 1.195, "monthly": [0.0, 0.0, 0.0, 17.9, 0.0, 0.0, 12.99, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Geleia", "spend": 8.57, "share_of_cat": 0.005, "purchases": 2, "qty": 2.0, "monthly": [8.57, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Pão de Queijo", "spend": 5.99, "share_of_cat": 0.0035, "purchases": 1, "qty": 1.0, "monthly": [5.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Torrada", "spend": 4.99, "share_of_cat": 0.0029, "purchases": 1, "qty": 1.0, "monthly": [4.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}], "leader": {"produto": "Café", "spend": 692.92, "share_of_cat": 0.4047, "purchases": 26, "qty": 31.0, "monthly": [32.89, 44.39, 0.0, 151.31, 27.9, 141.64, 66.57, 50.78, 102.56, 34.29, 40.59], "is_standout": true}}, {"name": "Higiene e Farmácia", "color": "#059669", "total": 1416.24, "share": 0.0774, "purchases": 80, "monthly": [54.88, 15.19, 117.62, 224.14, 73.87, 169.48, 108.32, 171.53, 95.65, 116.66, 268.9], "avg_monthly": 128.75, "max_month": "2026-11", "max_label": "Nov/26", "max_val": 268.9, "min_active": 15.19, "peak_ratio": 2.09, "cv_pct": 57.8, "products": [{"produto": "Desodorante", "spend": 240.85, "share_of_cat": 0.1701, "purchases": 14, "qty": 17.0, "monthly": [0.0, 0.0, 38.78, 28.87, 0.0, 43.97, 53.88, 12.59, 39.28, 12.49, 10.99], "is_standout": false}, {"produto": "Papel Higiênico", "spend": 188.2, "share_of_cat": 0.1329, "purchases": 9, "qty": 9.0, "monthly": [0.0, 0.0, 25.99, 31.49, 28.98, 47.78, 17.99, 0.0, 19.99, 0.0, 15.98], "is_standout": false}, {"produto": "Sabonete", "spend": 182.88, "share_of_cat": 0.1291, "purchases": 16, "qty": 22.0, "monthly": [0.0, 15.19, 12.99, 14.35, 0.0, 31.96, 21.47, 17.19, 25.48, 22.8, 21.45], "is_standout": false}, {"produto": "Toalha Umedecida", "spend": 150.68, "share_of_cat": 0.1064, "purchases": 10, "qty": 13.0, "monthly": [0.0, 0.0, 8.49, 35.37, 0.0, 23.58, 8.99, 26.88, 10.9, 8.49, 27.98], "is_standout": false}, {"produto": "Shampoo e Cabelo", "spend": 145.05, "share_of_cat": 0.1024, "purchases": 6, "qty": 6.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 22.19, 0.0, 0.0, 0.0, 19.9, 102.96], "is_standout": false}, {"produto": "Creme Dental", "spend": 127.4, "share_of_cat": 0.09, "purchases": 10, "qty": 10.0, "monthly": [14.99, 0.0, 18.88, 13.99, 0.0, 0.0, 5.99, 19.98, 0.0, 22.99, 30.58], "is_standout": false}, {"produto": "Escova Dental", "spend": 101.37, "share_of_cat": 0.0716, "purchases": 4, "qty": 4.0, "monthly": [0.0, 0.0, 0.0, 61.19, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 40.18], "is_standout": false}, {"produto": "Skincare e Protetor Solar", "spend": 94.89, "share_of_cat": 0.067, "purchases": 2, "qty": 2.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 94.89, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Barbear", "spend": 89.45, "share_of_cat": 0.0632, "purchases": 4, "qty": 4.0, "monthly": [0.0, 0.0, 12.49, 16.98, 29.99, 0.0, 0.0, 0.0, 0.0, 29.99, 0.0], "is_standout": false}, {"produto": "Farmácia e Suplementos", "spend": 76.69, "share_of_cat": 0.0542, "purchases": 4, "qty": 4.0, "monthly": [39.89, 0.0, 0.0, 21.9, 14.9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Cotonete", "spend": 18.78, "share_of_cat": 0.0133, "purchases": 1, "qty": 2.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 18.78], "is_standout": false}], "leader": {"produto": "Desodorante", "spend": 240.85, "share_of_cat": 0.1701, "purchases": 14, "qty": 17.0, "monthly": [0.0, 0.0, 38.78, 28.87, 0.0, 43.97, 53.88, 12.59, 39.28, 12.49, 10.99], "is_standout": false}}, {"name": "Hortifrúti e Ovos", "color": "#65a30d", "total": 1300.28, "share": 0.0711, "purchases": 211, "monthly": [136.69, 188.67, 98.11, 218.65, 91.09, 148.25, 109.95, 87.91, 70.83, 55.83, 94.3], "avg_monthly": 118.21, "max_month": "2026-04", "max_label": "Abr/26", "max_val": 218.65, "min_active": 55.83, "peak_ratio": 1.85, "cv_pct": 42.4, "products": [{"produto": "Ovo", "spend": 264.75, "share_of_cat": 0.2036, "purchases": 21, "qty": 22.0, "monthly": [10.99, 25.98, 27.75, 39.48, 28.94, 28.97, 35.84, 29.84, 22.98, 0.0, 13.98], "is_standout": false}, {"produto": "Banana", "spend": 152.99, "share_of_cat": 0.1177, "purchases": 25, "qty": 25.546, "monthly": [17.75, 0.0, 5.69, 11.31, 5.99, 20.0, 22.61, 27.15, 6.32, 23.96, 12.21], "is_standout": false}, {"produto": "Tomate", "spend": 149.31, "share_of_cat": 0.1148, "purchases": 28, "qty": 14.534, "monthly": [13.81, 17.02, 9.41, 8.05, 14.86, 12.47, 11.1, 20.72, 5.61, 12.37, 23.89], "is_standout": false}, {"produto": "Melão", "spend": 90.4, "share_of_cat": 0.0695, "purchases": 10, "qty": 8.884, "monthly": [3.15, 27.44, 0.0, 26.16, 0.0, 33.65, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Alface", "spend": 82.21, "share_of_cat": 0.0632, "purchases": 18, "qty": 18.0, "monthly": [7.84, 20.86, 8.88, 9.88, 7.98, 4.91, 0.0, 3.99, 0.0, 0.0, 17.87], "is_standout": false}, {"produto": "Brócolis / Couve-Flor", "spend": 66.79, "share_of_cat": 0.0514, "purchases": 9, "qty": 12.0, "monthly": [8.88, 13.98, 0.0, 0.0, 6.99, 15.98, 14.97, 0.0, 5.99, 0.0, 0.0], "is_standout": false}, {"produto": "Mamão", "spend": 53.12, "share_of_cat": 0.0409, "purchases": 8, "qty": 6.37, "monthly": [16.92, 21.42, 4.7, 10.08, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Abacaxi", "spend": 52.9, "share_of_cat": 0.0407, "purchases": 7, "qty": 7.0, "monthly": [11.95, 33.96, 0.0, 6.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Manga", "spend": 51.41, "share_of_cat": 0.0395, "purchases": 7, "qty": 6.526, "monthly": [0.0, 4.4, 0.0, 29.61, 0.0, 0.0, 17.4, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Uva", "spend": 48.19, "share_of_cat": 0.0371, "purchases": 6, "qty": 5.855, "monthly": [8.99, 0.0, 9.24, 11.99, 9.99, 0.0, 0.0, 0.0, 7.98, 0.0, 0.0], "is_standout": false}, {"produto": "Batata", "spend": 38.12, "share_of_cat": 0.0293, "purchases": 6, "qty": 6.4, "monthly": [0.0, 3.86, 7.04, 6.49, 0.0, 12.7, 8.03, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Cebola", "spend": 31.76, "share_of_cat": 0.0244, "purchases": 16, "qty": 5.7, "monthly": [4.1, 4.09, 2.17, 0.0, 0.0, 2.19, 0.0, 5.44, 3.29, 7.11, 3.37], "is_standout": false}, {"produto": "Cenoura", "spend": 22.76, "share_of_cat": 0.0175, "purchases": 10, "qty": 3.295, "monthly": [8.19, 3.15, 0.0, 0.0, 0.0, 0.0, 0.0, 0.77, 7.48, 3.17, 0.0], "is_standout": false}, {"produto": "Pimentão", "spend": 20.34, "share_of_cat": 0.0156, "purchases": 3, "qty": 1.28, "monthly": [0.0, 0.0, 20.34, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Bergamota / Mexerica", "spend": 20.21, "share_of_cat": 0.0155, "purchases": 6, "qty": 4.86, "monthly": [0.0, 0.0, 0.0, 0.0, 7.93, 5.72, 0.0, 0.0, 0.0, 0.0, 6.56], "is_standout": false}, {"produto": "Morango", "spend": 19.94, "share_of_cat": 0.0153, "purchases": 3, "qty": 3.0, "monthly": [5.99, 4.96, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8.99, 0.0, 0.0], "is_standout": false}, {"produto": "Ameixa", "spend": 17.71, "share_of_cat": 0.0136, "purchases": 4, "qty": 1.805, "monthly": [6.66, 3.05, 0.0, 8.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Melancia", "spend": 16.58, "share_of_cat": 0.0128, "purchases": 2, "qty": 4.154, "monthly": [7.36, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 9.22, 0.0], "is_standout": false}, {"produto": "Pêssego", "spend": 16.42, "share_of_cat": 0.0126, "purchases": 4, "qty": 1.424, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 16.42], "is_standout": false}, {"produto": "Pinhão", "spend": 15.75, "share_of_cat": 0.0121, "purchases": 2, "qty": 0.79, "monthly": [0.0, 0.0, 0.0, 6.5, 0.0, 9.25, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Abacate", "spend": 14.93, "share_of_cat": 0.0115, "purchases": 2, "qty": 2.735, "monthly": [0.0, 0.0, 0.0, 14.93, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Beterraba", "spend": 11.98, "share_of_cat": 0.0092, "purchases": 2, "qty": 2.0, "monthly": [0.0, 0.0, 0.0, 11.98, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Laranja", "spend": 11.94, "share_of_cat": 0.0092, "purchases": 3, "qty": 1.751, "monthly": [0.0, 0.0, 0.0, 11.94, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Caqui", "spend": 9.97, "share_of_cat": 0.0077, "purchases": 2, "qty": 1.248, "monthly": [0.0, 0.0, 0.0, 5.26, 4.71, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Pepino", "spend": 4.5, "share_of_cat": 0.0035, "purchases": 1, "qty": 0.45, "monthly": [0.0, 4.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Goiaba", "spend": 3.7, "share_of_cat": 0.0028, "purchases": 1, "qty": 0.37, "monthly": [0.0, 0.0, 0.0, 0.0, 3.7, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Tempero Verde", "spend": 2.89, "share_of_cat": 0.0022, "purchases": 1, "qty": 1.0, "monthly": [0.0, 0.0, 2.89, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Limão", "spend": 2.41, "share_of_cat": 0.0019, "purchases": 1, "qty": 0.605, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 2.41, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Alho", "spend": 2.29, "share_of_cat": 0.0018, "purchases": 1, "qty": 0.115, "monthly": [2.29, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Repolho", "spend": 2.19, "share_of_cat": 0.0017, "purchases": 1, "qty": 0.399, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.19, 0.0, 0.0], "is_standout": false}, {"produto": "Abóbora", "spend": 1.82, "share_of_cat": 0.0014, "purchases": 1, "qty": 0.456, "monthly": [1.82, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}], "leader": {"produto": "Ovo", "spend": 264.75, "share_of_cat": 0.2036, "purchases": 21, "qty": 22.0, "monthly": [10.99, 25.98, 27.75, 39.48, 28.94, 28.97, 35.84, 29.84, 22.98, 0.0, 13.98], "is_standout": false}}, {"name": "Vestuário", "color": "#e11d48", "total": 1124.26, "share": 0.0615, "purchases": 11, "monthly": [114.98, 0.0, 0.0, 0.0, 399.7, 89.9, 29.99, 49.99, 0.0, 0.0, 439.7], "avg_monthly": 102.21, "max_month": "2026-11", "max_label": "Nov/26", "max_val": 439.7, "min_active": 29.99, "peak_ratio": 4.3, "cv_pct": 158.6, "products": [{"produto": "Camiseta", "spend": 469.6, "share_of_cat": 0.4177, "purchases": 4, "qty": 4.0, "monthly": [0.0, 0.0, 0.0, 0.0, 239.8, 89.9, 0.0, 0.0, 0.0, 0.0, 139.9], "is_standout": true}, {"produto": "Calça", "spend": 339.8, "share_of_cat": 0.3022, "purchases": 2, "qty": 2.0, "monthly": [0.0, 0.0, 0.0, 0.0, 159.9, 0.0, 0.0, 0.0, 0.0, 0.0, 179.9], "is_standout": true}, {"produto": "Bermuda", "spend": 209.89, "share_of_cat": 0.1867, "purchases": 2, "qty": 2.0, "monthly": [89.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 119.9], "is_standout": false}, {"produto": "Cueca", "spend": 74.98, "share_of_cat": 0.0667, "purchases": 2, "qty": 2.0, "monthly": [24.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 49.99, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Meia", "spend": 29.99, "share_of_cat": 0.0267, "purchases": 1, "qty": 1.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 29.99, 0.0, 0.0, 0.0, 0.0], "is_standout": false}], "leader": {"produto": "Camiseta", "spend": 469.6, "share_of_cat": 0.4177, "purchases": 4, "qty": 4.0, "monthly": [0.0, 0.0, 0.0, 0.0, 239.8, 89.9, 0.0, 0.0, 0.0, 0.0, 139.9], "is_standout": true}}, {"name": "Limpeza", "color": "#4f46e5", "total": 666.86, "share": 0.0365, "purchases": 39, "monthly": [48.45, 18.67, 15.98, 20.78, 18.9, 125.19, 52.38, 46.96, 58.76, 89.74, 171.05], "avg_monthly": 60.62, "max_month": "2026-11", "max_label": "Nov/26", "max_val": 171.05, "min_active": 15.98, "peak_ratio": 2.82, "cv_pct": 82.0, "products": [{"produto": "Lava-Roupas", "spend": 201.23, "share_of_cat": 0.3018, "purchases": 7, "qty": 8.0, "monthly": [11.89, 0.0, 0.0, 0.0, 0.0, 54.67, 29.9, 36.99, 31.89, 35.89, 0.0], "is_standout": true}, {"produto": "Desinfetante e Limpador", "spend": 188.46, "share_of_cat": 0.2826, "purchases": 12, "qty": 15.0, "monthly": [0.0, 16.78, 0.0, 12.99, 18.9, 27.37, 22.48, 0.0, 20.98, 22.39, 46.57], "is_standout": false}, {"produto": "Saco de Lixo e Plástico", "spend": 107.03, "share_of_cat": 0.1605, "purchases": 6, "qty": 7.0, "monthly": [0.0, 0.0, 12.99, 0.0, 0.0, 9.96, 0.0, 3.98, 0.0, 0.0, 80.1], "is_standout": false}, {"produto": "Purificador de Ar", "spend": 101.67, "share_of_cat": 0.1525, "purchases": 3, "qty": 3.0, "monthly": [30.29, 0.0, 0.0, 0.0, 0.0, 33.19, 0.0, 0.0, 0.0, 0.0, 38.19], "is_standout": false}, {"produto": "Esponja", "spend": 37.43, "share_of_cat": 0.0561, "purchases": 6, "qty": 6.0, "monthly": [0.0, 0.0, 2.99, 7.79, 0.0, 0.0, 0.0, 5.99, 0.0, 14.47, 6.19], "is_standout": false}, {"produto": "Amaciante", "spend": 16.99, "share_of_cat": 0.0255, "purchases": 1, "qty": 1.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 16.99, 0.0], "is_standout": false}, {"produto": "Álcool", "spend": 5.89, "share_of_cat": 0.0088, "purchases": 1, "qty": 1.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 5.89, 0.0, 0.0], "is_standout": false}, {"produto": "Detergente", "spend": 4.17, "share_of_cat": 0.0063, "purchases": 2, "qty": 2.0, "monthly": [2.28, 1.89, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Água Sanitária", "spend": 3.99, "share_of_cat": 0.006, "purchases": 1, "qty": 1.0, "monthly": [3.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}], "leader": {"produto": "Lava-Roupas", "spend": 201.23, "share_of_cat": 0.3018, "purchases": 7, "qty": 8.0, "monthly": [11.89, 0.0, 0.0, 0.0, 0.0, 54.67, 29.9, 36.99, 31.89, 35.89, 0.0], "is_standout": true}}, {"name": "Congelados e Prontos", "color": "#ea580c", "total": 608.08, "share": 0.0332, "purchases": 34, "monthly": [40.18, 11.93, 69.85, 0.0, 28.92, 35.08, 38.98, 32.97, 145.59, 71.77, 132.81], "avg_monthly": 55.28, "max_month": "2026-09", "max_label": "Set/26", "max_val": 145.59, "min_active": 11.93, "peak_ratio": 2.63, "cv_pct": 84.2, "products": [{"produto": "Lasanha Congelada", "spend": 277.89, "share_of_cat": 0.457, "purchases": 12, "qty": 23.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 14.99, 82.31, 47.78, 132.81], "is_standout": true}, {"produto": "Batata Congelada", "spend": 152.96, "share_of_cat": 0.2515, "purchases": 7, "qty": 7.0, "monthly": [35.19, 0.0, 28.99, 0.0, 0.0, 0.0, 23.99, 0.0, 40.8, 23.99, 0.0], "is_standout": false}, {"produto": "Polenta Congelada", "spend": 65.83, "share_of_cat": 0.1083, "purchases": 7, "qty": 7.0, "monthly": [4.99, 0.0, 8.99, 0.0, 4.99, 19.89, 0.0, 17.98, 8.99, 0.0, 0.0], "is_standout": false}, {"produto": "Anéis de Cebola", "spend": 55.75, "share_of_cat": 0.0917, "purchases": 4, "qty": 4.0, "monthly": [0.0, 11.93, 19.89, 0.0, 23.93, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Pizza / Calzone", "spend": 28.48, "share_of_cat": 0.0468, "purchases": 2, "qty": 2.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 14.99, 0.0, 13.49, 0.0, 0.0], "is_standout": false}, {"produto": "Sanduíche Pronto", "spend": 15.19, "share_of_cat": 0.025, "purchases": 1, "qty": 0.254, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 15.19, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Aipim Congelado", "spend": 11.98, "share_of_cat": 0.0197, "purchases": 1, "qty": 2.0, "monthly": [0.0, 0.0, 11.98, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}], "leader": {"produto": "Lasanha Congelada", "spend": 277.89, "share_of_cat": 0.457, "purchases": 12, "qty": 23.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 14.99, 82.31, 47.78, 132.81], "is_standout": true}}, {"name": "Casa, Cozinha e Ferramentas", "color": "#475569", "total": 428.52, "share": 0.0234, "purchases": 19, "monthly": [218.82, 0.0, 39.9, 0.0, 0.0, 42.99, 22.85, 53.97, 0.0, 0.0, 49.99], "avg_monthly": 38.96, "max_month": "2026-01", "max_label": "Jan/26", "max_val": 218.82, "min_active": 22.85, "peak_ratio": 5.62, "cv_pct": 163.5, "products": [{"produto": "Frigideira / Panela", "spend": 129.98, "share_of_cat": 0.3033, "purchases": 2, "qty": 2.0, "monthly": [79.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 49.99], "is_standout": true}, {"produto": "Utensílios de Cozinha", "spend": 114.26, "share_of_cat": 0.2666, "purchases": 8, "qty": 9.0, "monthly": [108.88, 0.0, 0.0, 0.0, 0.0, 0.0, 5.38, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Ferramentas e Adesivos", "spend": 62.46, "share_of_cat": 0.1458, "purchases": 4, "qty": 4.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8.49, 53.97, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Plantas e Flores", "spend": 42.99, "share_of_cat": 0.1003, "purchases": 1, "qty": 1.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 42.99, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Filtro de Linha", "spend": 39.9, "share_of_cat": 0.0931, "purchases": 1, "qty": 1.0, "monthly": [0.0, 0.0, 39.9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "is_standout": false}, {"produto": "Copos e Louças", "spend": 38.93, "share_of_cat": 0.0908, "purchases": 3, "qty": 5.0, "monthly": [29.95, 0.0, 0.0, 0.0, 0.0, 0.0, 8.98, 0.0, 0.0, 0.0, 0.0], "is_standout": false}], "leader": {"produto": "Frigideira / Panela", "spend": 129.98, "share_of_cat": 0.3033, "purchases": 2, "qty": 2.0, "monthly": [79.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 49.99], "is_standout": true}}, {"name": "Papelaria e Embalagem", "color": "#9333ea", "total": 213.2, "share": 0.0117, "purchases": 5, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 213.2], "avg_monthly": 19.38, "max_month": "2026-11", "max_label": "Nov/26", "max_val": 213.2, "min_active": 213.2, "peak_ratio": 11.0, "cv_pct": 331.7, "products": [{"produto": "Papel Kraft", "spend": 120.3, "share_of_cat": 0.5643, "purchases": 1, "qty": 1.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 120.3], "is_standout": true}, {"produto": "Fita Adesiva", "spend": 68.9, "share_of_cat": 0.3232, "purchases": 1, "qty": 1.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 68.9], "is_standout": true}, {"produto": "Pincel Marcador", "spend": 24.0, "share_of_cat": 0.1126, "purchases": 3, "qty": 3.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 24.0], "is_standout": false}], "leader": {"produto": "Papel Kraft", "spend": 120.3, "share_of_cat": 0.5643, "purchases": 1, "qty": 1.0, "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 120.3], "is_standout": true}}], "category_spikes": [{"month": "2026-11", "month_label": "Nov/26", "category": "Vestuário", "color": "#e11d48", "value": 439.7, "avg": 102.21, "excess": 337.49, "ratio": 4.3, "top_drivers": [{"produto": "Calça", "spend": 179.9}, {"produto": "Camiseta", "spend": 139.9}, {"produto": "Bermuda", "spend": 119.9}]}, {"month": "2026-05", "month_label": "Mai/26", "category": "Vestuário", "color": "#e11d48", "value": 399.7, "avg": 102.21, "excess": 297.49, "ratio": 3.91, "top_drivers": [{"produto": "Camiseta", "spend": 239.8}, {"produto": "Calça", "spend": 159.9}]}, {"month": "2026-04", "month_label": "Abr/26", "category": "Carnes, Aves e Peixes", "color": "#2563eb", "value": 515.67, "avg": 289.3, "excess": 226.37, "ratio": 1.78, "top_drivers": [{"produto": "Carne Bovina", "spend": 252.85}, {"produto": "Frango", "spend": 111.44}, {"produto": "Atum", "spend": 75.92}]}, {"month": "2026-11", "month_label": "Nov/26", "category": "Papelaria e Embalagem", "color": "#9333ea", "value": 213.2, "avg": 19.38, "excess": 193.82, "ratio": 11.0, "top_drivers": [{"produto": "Papel Kraft", "spend": 120.3}, {"produto": "Fita Adesiva", "spend": 68.9}, {"produto": "Pincel Marcador", "spend": 24.0}]}, {"month": "2026-01", "month_label": "Jan/26", "category": "Casa, Cozinha e Ferramentas", "color": "#475569", "value": 218.82, "avg": 38.96, "excess": 179.86, "ratio": 5.62, "top_drivers": [{"produto": "Utensílios de Cozinha", "spend": 108.88}, {"produto": "Frigideira / Panela", "spend": 79.99}, {"produto": "Copos e Louças", "spend": 29.95}]}, {"month": "2026-08", "month_label": "Ago/26", "category": "Mercearia e Despensa", "color": "#0d9488", "value": 353.23, "avg": 184.73, "excess": 168.5, "ratio": 1.91, "top_drivers": [{"produto": "Tapioca / Goma de Mandioca", "spend": 75.9}, {"produto": "Conservas e Enlatados", "spend": 38.71}, {"produto": "Arroz", "spend": 29.99}]}, {"month": "2026-09", "month_label": "Set/26", "category": "Doces e Snacks", "color": "#db2777", "value": 318.48, "avg": 166.14, "excess": 152.34, "ratio": 1.92, "top_drivers": [{"produto": "Chocolate / Bombom", "spend": 129.89}, {"produto": "Biscoito / Cookie", "spend": 109.89}, {"produto": "Salgadinho / Chips", "spend": 68.72}]}, {"month": "2026-11", "month_label": "Nov/26", "category": "Higiene e Farmácia", "color": "#059669", "value": 268.9, "avg": 128.75, "excess": 140.15, "ratio": 2.09, "top_drivers": [{"produto": "Shampoo e Cabelo", "spend": 102.96}, {"produto": "Escova Dental", "spend": 40.18}, {"produto": "Creme Dental", "spend": 30.58}]}, {"month": "2026-11", "month_label": "Nov/26", "category": "Limpeza", "color": "#4f46e5", "value": 171.05, "avg": 60.62, "excess": 110.43, "ratio": 2.82, "top_drivers": [{"produto": "Saco de Lixo e Plástico", "spend": 80.1}, {"produto": "Desinfetante e Limpador", "spend": 46.57}, {"produto": "Purificador de Ar", "spend": 38.19}]}, {"month": "2026-04", "month_label": "Abr/26", "category": "Hortifrúti e Ovos", "color": "#65a30d", "value": 218.65, "avg": 118.21, "excess": 100.44, "ratio": 1.85, "top_drivers": [{"produto": "Ovo", "spend": 39.48}, {"produto": "Manga", "spend": 29.61}, {"produto": "Melão", "spend": 26.16}]}, {"month": "2026-09", "month_label": "Set/26", "category": "Congelados e Prontos", "color": "#ea580c", "value": 145.59, "avg": 55.28, "excess": 90.31, "ratio": 2.63, "top_drivers": [{"produto": "Lasanha Congelada", "spend": 82.31}, {"produto": "Batata Congelada", "spend": 40.8}, {"produto": "Pizza / Calzone", "spend": 13.49}]}, {"month": "2026-11", "month_label": "Nov/26", "category": "Congelados e Prontos", "color": "#ea580c", "value": 132.81, "avg": 55.28, "excess": 77.53, "ratio": 2.4, "top_drivers": [{"produto": "Lasanha Congelada", "spend": 132.81}]}], "mom_swings": [{"month": "2026-11", "month_label": "Nov/26", "prev_label": "Out/26", "prev_val": 1430.35, "cur_val": 2873.86, "diff": 1443.51, "pct": 100.9, "drivers": [{"category": "Vestuário", "delta": 439.7}, {"category": "Carnes, Aves e Peixes", "delta": 338.6}]}, {"month": "2026-06", "month_label": "Jun/26", "prev_label": "Mai/26", "prev_val": 1241.57, "cur_val": 2177.5, "diff": 935.93, "pct": 75.4, "drivers": [{"category": "Carnes, Aves e Peixes", "delta": 320.62}, {"category": "Doces e Snacks", "delta": 160.75}]}, {"month": "2026-05", "month_label": "Mai/26", "prev_label": "Abr/26", "prev_val": 1986.0, "cur_val": 1241.57, "diff": -744.43, "pct": -37.5, "drivers": [{"category": "Carnes, Aves e Peixes", "delta": -346.66}, {"category": "Padaria e Café da Manhã", "delta": -171.16}]}, {"month": "2026-04", "month_label": "Abr/26", "prev_label": "Mar/26", "prev_val": 1303.02, "cur_val": 1986.0, "diff": 682.98, "pct": 52.4, "drivers": [{"category": "Padaria e Café da Manhã", "delta": 193.37}, {"category": "Carnes, Aves e Peixes", "delta": 153.57}]}, {"month": "2026-03", "month_label": "Mar/26", "prev_label": "Fev/26", "prev_val": 722.4, "cur_val": 1303.02, "diff": 580.62, "pct": 80.4, "drivers": [{"category": "Carnes, Aves e Peixes", "delta": 234.62}, {"category": "Bebidas", "delta": 188.97}]}, {"month": "2026-07", "month_label": "Jul/26", "prev_label": "Jun/26", "prev_val": 2177.5, "cur_val": 1700.62, "diff": -476.88, "pct": -21.9, "drivers": [{"category": "Limpeza", "delta": -72.81}, {"category": "Carnes, Aves e Peixes", "delta": -65.02}]}, {"month": "2026-02", "month_label": "Fev/26", "prev_label": "Jan/26", "prev_val": 1197.31, "cur_val": 722.4, "diff": -474.91, "pct": -39.7, "drivers": [{"category": "Casa, Cozinha e Ferramentas", "delta": -218.82}, {"category": "Vestuário", "delta": -114.98}]}, {"month": "2026-10", "month_label": "Out/26", "prev_label": "Set/26", "prev_val": 1734.05, "cur_val": 1430.35, "diff": -303.7, "pct": -17.5, "drivers": [{"category": "Carnes, Aves e Peixes", "delta": -124.76}, {"category": "Doces e Snacks", "delta": -103.06}]}, {"month": "2026-08", "month_label": "Ago/26", "prev_label": "Jul/26", "prev_val": 1700.62, "cur_val": 1927.45, "diff": 226.83, "pct": 13.3, "drivers": [{"category": "Mercearia e Despensa", "delta": 145.11}, {"category": "Bebidas", "delta": 70.81}]}, {"month": "2026-09", "month_label": "Set/26", "prev_label": "Ago/26", "prev_val": 1927.45, "cur_val": 1734.05, "diff": -193.4, "pct": -10.0, "drivers": [{"category": "Mercearia e Despensa", "delta": -119.41}, {"category": "Carnes, Aves e Peixes", "delta": -85.24}]}], "top_receipts": [{"data": "2026-06-01", "emitente": "Carrefour Comercio E Industria Ltda", "numero_nota": "443560", "qtd_itens": 59, "valor_csv": 1031.64, "valor_descontos": 10.45, "pagamento": "Vale Refeição + Vale Alimentação", "top_items": [{"produto": "Frango", "descricao": "FILE PTO CONG Z", "val": 41.58}, {"produto": "Café", "descricao": "CAFE CAP DOLCE GUSTO", "val": 39.58}, {"produto": "Café", "descricao": "CAFE CAP DOLCE GUSTO", "val": 39.58}]}, {"data": "2026-07-01", "emitente": "Carrefour Comercio E Industria Ltda", "numero_nota": "531931", "qtd_itens": 49, "valor_csv": 768.88, "valor_descontos": 22.98, "pagamento": "Vale Refeição", "top_items": [{"produto": "Salgadinho / Chips", "descricao": "SALG DORITOS QUEIJO", "val": 44.97}, {"produto": "Frango", "descricao": "FILE FRG SASAMI 1KG", "val": 43.98}, {"produto": "Carne Bovina", "descricao": "COXAO DURO PED CRFO", "val": 39.39}]}, {"data": "2026-04-18", "emitente": "Carrefour Comercio E Industria Ltda", "numero_nota": "526484", "qtd_itens": 35, "valor_csv": 473.23, "valor_descontos": 120.24, "pagamento": "Vale Refeição + Cartão de Crédito", "top_items": [{"produto": "Café", "descricao": "CAFE CAP DOLCE GUSTO", "val": 74.97}, {"produto": "Água Mineral", "descricao": "AGUA MINERAL A PEDRA", "val": 47.76}, {"produto": "Atum", "descricao": "ATUM SOLIDO 88 NATUR", "val": 39.96}]}, {"data": "2026-04-08", "emitente": "Carrefour Comercio E Industria Ltda", "numero_nota": "673776", "qtd_itens": 24, "valor_csv": 439.53, "valor_descontos": 3.58, "pagamento": "Vale Refeição", "top_items": [{"produto": "Carne Bovina", "descricao": "ACEM BOV FRAC VACUO", "val": 55.93}, {"produto": "Peixe", "descricao": "FILE TILAP CONG PES", "val": 39.89}, {"produto": "Carne Bovina", "descricao": "ACEM BOV FRAC VACUO", "val": 39.28}]}, {"data": "2026-11-01", "emitente": "Carrefour Comercio E Industria Ltda", "numero_nota": "385569", "qtd_itens": 26, "valor_csv": 426.92, "valor_descontos": 17.76, "pagamento": "Vale Refeição", "top_items": [{"produto": "Lasanha Congelada", "descricao": "LASANHA CONG 600G", "val": 44.97}, {"produto": "Frango", "descricao": "FILEZINHO SASSAMI IQ", "val": 37.98}, {"produto": "Queijo", "descricao": "QUEIJO MUSSARELA FAT", "val": 36.89}]}, {"data": "2026-03-28", "emitente": "Carrefour Comercio E Industria Ltda", "numero_nota": "178407", "qtd_itens": 31, "valor_csv": 425.47, "valor_descontos": 0.0, "pagamento": "Cartão de Crédito", "top_items": [{"produto": "Cerveja", "descricao": "CERVEJA BUDWEISER LT", "val": 56.28}, {"produto": "Batata Congelada", "descricao": "BATATA PALITO CONG B", "val": 28.99}, {"produto": "Empanado de Frango", "descricao": "BIG CHIKEN PERDIGAO", "val": 27.39}]}, {"data": "2026-05-16", "emitente": "Carrefour Comercio E Industria Ltda", "numero_nota": "330094", "qtd_itens": 33, "valor_csv": 415.33, "valor_descontos": 52.48, "pagamento": "Vale Alimentação", "top_items": [{"produto": "Carne Bovina", "descricao": "ALCATRA MIOLO PED KG", "val": 44.36}, {"produto": "Vinho", "descricao": "VHO TTO SUAVE PERGOL", "val": 43.78}, {"produto": "Batata Palha", "descricao": "BATATA PALHA YOKI E", "val": 31.77}]}, {"data": "2026-06-16", "emitente": "Carrefour Comercio E Industria Ltda", "numero_nota": "405375", "qtd_itens": 28, "valor_csv": 388.92, "valor_descontos": 90.45, "pagamento": "Cartão de Crédito", "top_items": [{"produto": "Queijo", "descricao": "QUEIJO MUSSARELA FAT", "val": 36.89}, {"produto": "Frango", "descricao": "MEIO ASA FGO TEMP RE", "val": 35.98}, {"produto": "Atum", "descricao": "ATUM SOLIDO 88 NATUR", "val": 35.96}]}], "price_variations": [{"descricao": "TOMATE CRFO KG", "unidade": "kg", "produto": "Tomate", "categoria": "Hortifrúti e Ovos", "count": 21, "min_price": 4.95, "max_price": 24.99, "avg_price": 11.13, "pct_var": 404.8, "first_price": 7.99, "last_price": 24.99, "history": [{"data": "2026-01-23", "price": 7.99}, {"data": "2026-01-26", "price": 7.99}, {"data": "2026-02-15", "price": 5.99}, {"data": "2026-02-19", "price": 7.99}, {"data": "2026-02-21", "price": 7.99}, {"data": "2026-03-14", "price": 9.99}, {"data": "2026-03-25", "price": 4.95}, {"data": "2026-04-28", "price": 8.99}, {"data": "2026-05-05", "price": 8.99}, {"data": "2026-05-16", "price": 11.99}, {"data": "2026-06-01", "price": 12.99}, {"data": "2026-07-01", "price": 8.99}, {"data": "2026-07-27", "price": 8.99}, {"data": "2026-08-05", "price": 6.99}, {"data": "2026-08-12", "price": 6.99}, {"data": "2026-09-20", "price": 12.99}, {"data": "2026-10-13", "price": 14.99}, {"data": "2026-10-24", "price": 14.99}, {"data": "2026-11-08", "price": 17.99}, {"data": "2026-11-10", "price": 19.99}, {"data": "2026-11-17", "price": 24.99}]}, {"descricao": "CEBOLA CRFO KG", "unidade": "kg", "produto": "Cebola", "categoria": "Hortifrúti e Ovos", "count": 14, "min_price": 2.99, "max_price": 8.99, "avg_price": 6.16, "pct_var": 200.7, "first_price": 3.99, "last_price": 8.99, "history": [{"data": "2026-01-06", "price": 3.99}, {"data": "2026-01-17", "price": 3.99}, {"data": "2026-02-08", "price": 2.99}, {"data": "2026-02-15", "price": 3.99}, {"data": "2026-03-25", "price": 4.99}, {"data": "2026-06-06", "price": 6.99}, {"data": "2026-08-06", "price": 7.49}, {"data": "2026-08-09", "price": 7.99}, {"data": "2026-08-29", "price": 3.99}, {"data": "2026-09-12", "price": 3.99}, {"data": "2026-09-20", "price": 8.89}, {"data": "2026-10-13", "price": 8.99}, {"data": "2026-10-24", "price": 8.99}, {"data": "2026-11-01", "price": 8.99}]}, {"descricao": "CHOC TAB NESTLE TRIO", "unidade": "un", "produto": "Chocolate / Bombom", "categoria": "Doces e Snacks", "count": 6, "min_price": 4.7, "max_price": 11.19, "avg_price": 6.7, "pct_var": 138.1, "first_price": 4.7, "last_price": 11.19, "history": [{"data": "2026-08-21", "price": 4.7}, {"data": "2026-08-25", "price": 4.7}, {"data": "2026-09-25", "price": 5.6}, {"data": "2026-09-25", "price": 5.6}, {"data": "2026-09-30", "price": 8.39}, {"data": "2026-10-29", "price": 11.19}]}, {"descricao": "BROCOLIS HIBRIDO GRA", "unidade": "un", "produto": "Brócolis / Couve-Flor", "categoria": "Hortifrúti e Ovos", "count": 4, "min_price": 2.94, "max_price": 6.99, "avg_price": 4.72, "pct_var": 137.8, "first_price": 2.94, "last_price": 4.99, "history": [{"data": "2026-01-05", "price": 2.94}, {"data": "2026-01-17", "price": 3.98}, {"data": "2026-02-15", "price": 6.99}, {"data": "2026-07-01", "price": 4.99}]}, {"descricao": "BERGAMOTA KG", "unidade": "kg", "produto": "Bergamota / Mexerica", "categoria": "Hortifrúti e Ovos", "count": 5, "min_price": 2.79, "max_price": 5.99, "avg_price": 4.34, "pct_var": 114.7, "first_price": 3.95, "last_price": 5.99, "history": [{"data": "2026-05-02", "price": 3.95}, {"data": "2026-06-01", "price": 2.99}, {"data": "2026-06-16", "price": 2.79}, {"data": "2026-11-10", "price": 5.99}, {"data": "2026-11-17", "price": 5.99}]}, {"descricao": "BANANA NANICA CRFO K", "unidade": "kg", "produto": "Banana", "categoria": "Hortifrúti e Ovos", "count": 10, "min_price": 2.99, "max_price": 5.99, "avg_price": 5.19, "pct_var": 100.3, "first_price": 5.99, "last_price": 3.99, "history": [{"data": "2026-03-14", "price": 5.99}, {"data": "2026-04-06", "price": 5.99}, {"data": "2026-04-28", "price": 2.99}, {"data": "2026-06-06", "price": 5.99}, {"data": "2026-06-16", "price": 5.99}, {"data": "2026-06-24", "price": 2.99}, {"data": "2026-07-27", "price": 5.99}, {"data": "2026-08-09", "price": 5.99}, {"data": "2026-09-25", "price": 5.99}, {"data": "2026-10-13", "price": 3.99}]}, {"descricao": "BATATA MONALISA CRFO", "unidade": "kg", "produto": "Batata", "categoria": "Hortifrúti e Ovos", "count": 5, "min_price": 3.99, "max_price": 7.99, "avg_price": 5.99, "pct_var": 100.3, "first_price": 3.99, "last_price": 7.99, "history": [{"data": "2026-02-08", "price": 3.99}, {"data": "2026-03-25", "price": 4.99}, {"data": "2026-04-28", "price": 4.99}, {"data": "2026-06-01", "price": 7.99}, {"data": "2026-07-01", "price": 7.99}]}, {"descricao": "ERVI MIL ODE200", "unidade": "un", "produto": "Conservas e Enlatados", "categoria": "Mercearia e Despensa", "count": 18, "min_price": 2.99, "max_price": 5.49, "avg_price": 4.18, "pct_var": 83.6, "first_price": 3.99, "last_price": 5.49, "history": [{"data": "2026-01-06", "price": 3.99}, {"data": "2026-03-25", "price": 3.79}, {"data": "2026-04-11", "price": 3.59}, {"data": "2026-04-28", "price": 3.49}, {"data": "2026-06-16", "price": 3.29}, {"data": "2026-07-01", "price": 4.69}, {"data": "2026-08-05", "price": 3.29}, {"data": "2026-08-12", "price": 3.29}, {"data": "2026-08-21", "price": 2.99}, {"data": "2026-09-07", "price": 3.49}, {"data": "2026-09-20", "price": 5.39}, {"data": "2026-10-05", "price": 3.19}, {"data": "2026-10-13", "price": 3.49}, {"data": "2026-10-24", "price": 5.39}, {"data": "2026-11-10", "price": 5.39}, {"data": "2026-11-15", "price": 5.49}, {"data": "2026-11-17", "price": 5.49}, {"data": "2026-11-24", "price": 5.49}]}, {"descricao": "EMPANADO ANEIS CEBOL", "unidade": "un", "produto": "Anéis de Cebola", "categoria": "Congelados e Prontos", "count": 4, "min_price": 10.94, "max_price": 19.89, "avg_price": 13.94, "pct_var": 81.8, "first_price": 11.93, "last_price": 10.94, "history": [{"data": "2026-02-08", "price": 11.93}, {"data": "2026-03-28", "price": 19.89}, {"data": "2026-05-07", "price": 12.99}, {"data": "2026-05-16", "price": 10.94}]}, {"descricao": "MANGA TOMMY CRFO KG", "unidade": "kg", "produto": "Manga", "categoria": "Hortifrúti e Ovos", "count": 6, "min_price": 4.97, "max_price": 8.99, "avg_price": 7.65, "pct_var": 80.9, "first_price": 4.97, "last_price": 8.99, "history": [{"data": "2026-02-08", "price": 4.97}, {"data": "2026-04-05", "price": 7.99}, {"data": "2026-04-11", "price": 7.99}, {"data": "2026-04-25", "price": 7.99}, {"data": "2026-04-28", "price": 7.99}, {"data": "2026-07-08", "price": 8.99}]}, {"descricao": "EXTRATO TOMATE ELEFA", "unidade": "un", "produto": "Extrato e Molho de Tomate", "categoria": "Mercearia e Despensa", "count": 8, "min_price": 3.49, "max_price": 6.29, "avg_price": 5.16, "pct_var": 80.2, "first_price": 6.29, "last_price": 5.92, "history": [{"data": "2026-02-21", "price": 6.29}, {"data": "2026-06-16", "price": 4.79}, {"data": "2026-08-05", "price": 5.49}, {"data": "2026-08-09", "price": 3.49}, {"data": "2026-09-20", "price": 3.49}, {"data": "2026-09-20", "price": 5.92}, {"data": "2026-10-13", "price": 5.92}, {"data": "2026-10-24", "price": 5.92}]}, {"descricao": "OVO GDE BRANCO BULNE", "unidade": "un", "produto": "Ovo", "categoria": "Hortifrúti e Ovos", "count": 8, "min_price": 8.95, "max_price": 15.99, "avg_price": 12.16, "pct_var": 78.7, "first_price": 12.79, "last_price": 9.99, "history": [{"data": "2026-04-08", "price": 12.79}, {"data": "2026-04-18", "price": 13.9}, {"data": "2026-04-28", "price": 12.79}, {"data": "2026-05-07", "price": 12.95}, {"data": "2026-06-01", "price": 15.99}, {"data": "2026-07-08", "price": 9.91}, {"data": "2026-08-05", "price": 8.95}, {"data": "2026-09-30", "price": 9.99}]}, {"descricao": "BATATA PALHA YOKI E", "unidade": "un", "produto": "Batata Palha", "categoria": "Mercearia e Despensa", "count": 15, "min_price": 6.38, "max_price": 10.59, "avg_price": 8.98, "pct_var": 66.0, "first_price": 7.99, "last_price": 8.99, "history": [{"data": "2026-02-21", "price": 7.99}, {"data": "2026-03-28", "price": 9.89}, {"data": "2026-04-06", "price": 9.89}, {"data": "2026-04-18", "price": 8.99}, {"data": "2026-05-02", "price": 8.99}, {"data": "2026-05-05", "price": 8.99}, {"data": "2026-05-16", "price": 10.59}, {"data": "2026-06-01", "price": 8.99}, {"data": "2026-06-16", "price": 8.99}, {"data": "2026-06-26", "price": 6.38}, {"data": "2026-07-27", "price": 8.99}, {"data": "2026-08-06", "price": 8.99}, {"data": "2026-08-09", "price": 8.99}, {"data": "2026-10-17", "price": 8.99}, {"data": "2026-10-24", "price": 8.99}]}, {"descricao": "OVOS EXTR BRANCO C20", "unidade": "un", "produto": "Ovo", "categoria": "Hortifrúti e Ovos", "count": 4, "min_price": 9.91, "max_price": 15.99, "avg_price": 12.96, "pct_var": 61.4, "first_price": 15.99, "last_price": 12.99, "history": [{"data": "2026-05-16", "price": 15.99}, {"data": "2026-07-27", "price": 12.95}, {"data": "2026-08-25", "price": 9.91}, {"data": "2026-09-20", "price": 12.99}]}, {"descricao": "CAFE TORR MOI 3 CORA", "unidade": "un", "produto": "Café", "categoria": "Padaria e Café da Manhã", "count": 7, "min_price": 19.9, "max_price": 31.89, "avg_price": 24.9, "pct_var": 60.3, "first_price": 31.89, "last_price": 19.9, "history": [{"data": "2026-02-21", "price": 31.89}, {"data": "2026-04-06", "price": 28.9}, {"data": "2026-06-26", "price": 22.9}, {"data": "2026-08-25", "price": 25.9}, {"data": "2026-09-10", "price": 21.9}, {"data": "2026-10-09", "price": 22.9}, {"data": "2026-11-01", "price": 19.9}]}, {"descricao": "TAPIOCA LOPES 500G", "unidade": "un", "produto": "Tapioca / Goma de Mandioca", "categoria": "Mercearia e Despensa", "count": 9, "min_price": 4.99, "max_price": 7.99, "avg_price": 6.99, "pct_var": 60.1, "first_price": 5.99, "last_price": 7.99, "history": [{"data": "2026-01-17", "price": 5.99}, {"data": "2026-02-08", "price": 5.99}, {"data": "2026-02-19", "price": 7.99}, {"data": "2026-04-03", "price": 7.99}, {"data": "2026-04-06", "price": 7.99}, {"data": "2026-08-16", "price": 5.99}, {"data": "2026-08-25", "price": 4.99}, {"data": "2026-10-17", "price": 7.99}, {"data": "2026-11-10", "price": 7.99}]}, {"descricao": "VHO BCO SVE COLHEITA", "unidade": "un", "produto": "Vinho", "categoria": "Bebidas", "count": 5, "min_price": 26.89, "max_price": 42.89, "avg_price": 33.29, "pct_var": 59.5, "first_price": 26.89, "last_price": 26.89, "history": [{"data": "2026-01-08", "price": 26.89}, {"data": "2026-04-18", "price": 26.89}, {"data": "2026-07-10", "price": 42.89}, {"data": "2026-08-06", "price": 42.89}, {"data": "2026-08-29", "price": 26.89}]}, {"descricao": "FILE PTO CONG Z", "unidade": "un", "produto": "Frango", "categoria": "Carnes, Aves e Peixes", "count": 10, "min_price": 16.9, "max_price": 26.89, "avg_price": 22.2, "pct_var": 59.1, "first_price": 26.89, "last_price": 16.9, "history": [{"data": "2026-01-05", "price": 26.89}, {"data": "2026-02-08", "price": 23.99}, {"data": "2026-02-21", "price": 23.99}, {"data": "2026-04-18", "price": 19.69}, {"data": "2026-06-01", "price": 20.79}, {"data": "2026-06-16", "price": 20.79}, {"data": "2026-08-25", "price": 24.99}, {"data": "2026-09-07", "price": 21.99}, {"data": "2026-09-20", "price": 21.99}, {"data": "2026-09-25", "price": 16.9}]}, {"descricao": "ATUM SOLIDO AGUA COQ", "unidade": "un", "produto": "Atum", "categoria": "Carnes, Aves e Peixes", "count": 8, "min_price": 8.29, "max_price": 13.09, "avg_price": 11.03, "pct_var": 57.9, "first_price": 9.89, "last_price": 13.09, "history": [{"data": "2026-01-06", "price": 9.89}, {"data": "2026-01-14", "price": 9.89}, {"data": "2026-01-23", "price": 8.29}, {"data": "2026-02-19", "price": 9.89}, {"data": "2026-07-27", "price": 10.99}, {"data": "2026-08-25", "price": 13.09}, {"data": "2026-10-09", "price": 13.09}, {"data": "2026-11-15", "price": 13.09}]}, {"descricao": "CHOC TAB NESTLE CRUN", "unidade": "un", "produto": "Chocolate / Bombom", "categoria": "Doces e Snacks", "count": 5, "min_price": 5.27, "max_price": 8.24, "avg_price": 6.0, "pct_var": 56.4, "first_price": 5.27, "last_price": 5.5, "history": [{"data": "2026-05-07", "price": 5.27}, {"data": "2026-07-27", "price": 5.5}, {"data": "2026-08-05", "price": 5.5}, {"data": "2026-08-09", "price": 8.24}, {"data": "2026-08-21", "price": 5.5}]}], "all_products": [{"categoria": "Carnes, Aves e Peixes", "produto": "Frango", "qtd_compras": 41, "qtd_total_unidades": 56.398, "valor_total_gasto": 1130.37, "percentual": 6.18, "preco_medio": 27.57, "qtd_descricoes": 15, "descricoes": "CORACAO FRA CONG 1KG | CORACAO FRANGO CONGE | COXA SOBRECOXA ASSAD | COXINH ASA FGO TEMP | COXINHAS DA ASA IQF | FILE DE PEITO IQF LA | FILE FRG SASAMI 1KG | FILE PEITO SEARA CON | FILE PTO CONG Z | FILE PTO FGO NAT CONG 1KG | FILEZINHO FGO SEARA | FILEZINHO SASSAMI IQ | FRANGO TEMP SC 1KG | MEIO ASA FGO TEMP RE | PEITO DE FGO F SEARA", "monthly": [52.18, 72.97, 150.6, 111.44, 39.78, 176.21, 146.93, 94.96, 110.6, 37.98, 136.72]}, {"categoria": "Frios e Laticínios", "produto": "Queijo", "qtd_compras": 45, "qtd_total_unidades": 30.713, "valor_total_gasto": 905.25, "percentual": 4.95, "preco_medio": 20.12, "qtd_descricoes": 16, "descricoes": "CR RICOTA PRESIDENT LIG 200G | QJO PARM FRIM | QJO PARME PRESIDENT | QJO PARMESAO VIGOR | QUEIJ GORGONZOLA GRAN MESTRI | QUEIJ PRATO PRESIDENT 150G | QUEIJO AZUL BURITIS | QUEIJO AZUL TIROLEZ | QUEIJO BRIE CRUZILIA | QUEIJO GORGONZOLA KG | QUEIJO GORGONZOLA QU | QUEIJO GOUDA KG | QUEIJO LANCHE SANTA CLARA 150G | QUEIJO MUSSARELA FAT | QUEIJO PARMESAO PRES | QUEIJO PRATO TIPO LA", "monthly": [104.8, 93.71, 51.15, 154.35, 9.97, 110.67, 74.78, 102.66, 74.08, 46.19, 82.89]}, {"categoria": "Doces e Snacks", "produto": "Chocolate / Bombom", "qtd_compras": 81, "qtd_total_unidades": 114.0, "valor_total_gasto": 795.93, "percentual": 4.35, "preco_medio": 9.83, "qtd_descricoes": 38, "descricoes": "BARRA CHOCOLATE LACTA AO LEITE 145G TAMANHO FAMILIA | BOMBOM DARK CLASSIC | BOMBOM LACTA VARIEDA | BOMBOM MIESZKO AMORE | BOMBOM MIESZKO TWOJ | BOMBOM MONTEVERGINE | CHO BIS BLACK 100 8G | CHOC BIS LACTA LAKA | CHOC GAROTO CARIBE | CHOC TAB GAROTAO AO | CHOC TAB GAROTO CHOC | CHOC TAB GAROTO MEIO | CHOC TAB GAROTO TALE | CHOC TAB HERSHEY DAR | CHOC TAB HERSHEYS AM | CHOC TAB HERSHEYS AO | CHOC TAB HERSHEYS CO | CHOC TAB HERSHEYS DA | CHOC TAB LACTA AO LE | CHOC TAB LACTA DARK | CHOC TAB LACTA DIAMA | CHOC TAB LACTA LAKA | CHOC TAB LACTA OURO | CHOC TAB LACTA SHOT | CHOC TAB LACTA SONHO | CHOC TAB NESTLE CLAS | CHOC TAB NESTLE CRUN | CHOC TAB NESTLE TRIO | CHOC TAB RECH GAROTO | CHOC TAB RECH LACTA | CHOC TAB RECH NESTLE | CHOC TAB TORTUG ARCO | CHOC TAB TORTUGUITA | CHOC TAB WEDEL LEITE | CHOC TWIX CARAMELO 4 | CHOCO TRENTO BRANCO DARK 29G | CHOCOLATE SNICKERS DUO ORIGINAL 70G 60034858 MARS BRASIL PT 1 UN | CONFEITO PEPITA DECO", "monthly": [36.28, 30.27, 38.14, 98.98, 53.52, 118.98, 73.58, 111.28, 129.89, 64.02, 40.99]}, {"categoria": "Bebidas", "produto": "Água Mineral", "qtd_compras": 36, "qtd_total_unidades": 736.0, "valor_total_gasto": 750.9, "percentual": 4.1, "preco_medio": 20.86, "qtd_descricoes": 7, "descricoes": "AG MINL S GAS PEDRA | AGUA MIN C GAS CRYST | AGUA MIN SARANDI | AGUA MINERAL A PEDRA | AGUA MINERAL C GAS V | AGUA MINERAL CRF CLA | AGUA MINERAL S GAS V", "monthly": [4.99, 0.0, 70.32, 115.16, 43.68, 83.16, 71.28, 93.15, 113.76, 53.4, 102.0]}, {"categoria": "Padaria e Café da Manhã", "produto": "Café", "qtd_compras": 26, "qtd_total_unidades": 31.0, "valor_total_gasto": 692.92, "percentual": 3.79, "preco_medio": 26.65, "qtd_descricoes": 11, "descricoes": "CAFE 3 CORACOES TRADICIONAL 500G | CAFE CAP AVE NESCAF | CAFE CAP DOLCE GUSTO | CAFE MELITTA REGIOES | CAFE NESCAF GOLD ESPRS INTSD9 | CAFE SOL ESP NES 40G | CAFE TM UNIAO TRADCI | CAFE TORR MOI 3 CORA | CAFE TORR MOI CERRA | CAFE VACUO PURO TRAD | CAP DOLCE GUSTO NDG", "monthly": [32.89, 44.39, 0.0, 151.31, 27.9, 141.64, 66.57, 50.78, 102.56, 34.29, 40.59]}, {"categoria": "Carnes, Aves e Peixes", "produto": "Carne Bovina", "qtd_compras": 23, "qtd_total_unidades": 14.44, "valor_total_gasto": 623.67, "percentual": 3.41, "preco_medio": 27.12, "qtd_descricoes": 14, "descricoes": "ACEM BOV FRAC VACUO | ALCATRA MIOLO PED KG | BIFE ACEM RESF KG | BIFE ALCATRA BOV MIN | BIFE CX MOLE EX LIMP | BIFE DE MAMINHA CRFO | C MOIDA PATINHO 500G | CARNE MOIDA DE MUSC | CARNE MOIDA PALETA C | COXAO DURO P BIFE | COXAO DURO PED CRFO | CX DURO PEDACO PROMO | LAGARTO PED CRFO KG | PALETA PEDACO PROMOC", "monthly": [63.96, 0.0, 96.43, 252.85, 44.36, 58.18, 39.39, 29.15, 0.0, 0.0, 39.35]}, {"categoria": "Carnes, Aves e Peixes", "produto": "Atum", "qtd_compras": 24, "qtd_total_unidades": 55.0, "valor_total_gasto": 585.85, "percentual": 3.2, "preco_medio": 24.41, "qtd_descricoes": 4, "descricoes": "ATUM SOLI GOMES DA C | ATUM SOLIDO 88 NATUR | ATUM SOLIDO AGUA COQ | ATUM SOLIDO OLEO COQ", "monthly": [28.07, 39.56, 26.97, 75.92, 28.97, 71.92, 56.15, 106.61, 72.14, 26.18, 53.36]}, {"categoria": "Padaria e Café da Manhã", "produto": "Pão", "qtd_compras": 46, "qtd_total_unidades": 63.944, "valor_total_gasto": 539.57, "percentual": 2.95, "preco_medio": 11.73, "qtd_descricoes": 17, "descricoes": "PAO ABOBORA E LINHA | PAO ARABE BAALBEK TRAD 400G | PAO CASTANHA DO PAR | PAO COLONIAL KG | PAO DE ALHO MEZZANI | PAO DE ALHO TRADICIO | PAO DE FORMA INTEGRA | PAO DE FORMA TRADICI | PAO DOGAO KG | PAO FARIAS FORMA 500G | PAO FORMA CERTO 400G | PAO FORMA TRAD VISCO | PAO FRANCES CRFO KG | PAO LEITE SEVEN BOYS | PGQ PAO INTEGRAL 12 | PLQ PAO DE LEITE QUA | PSQ PAO DE SANDUICHE", "monthly": [29.53, 47.95, 43.66, 57.34, 19.38, 57.81, 31.05, 56.0, 54.02, 39.62, 103.21]}, {"categoria": "Doces e Snacks", "produto": "Biscoito / Cookie", "qtd_compras": 55, "qtd_total_unidades": 83.0, "valor_total_gasto": 537.5, "percentual": 2.94, "preco_medio": 9.77, "qtd_descricoes": 33, "descricoes": "BISC ADAMS MILH 300G | BISC AMANT ADAMS TRA | BISC AMANT ORQUIDEA | BISC AMENDOIM KLAIN | BISC BOLO ZEZE MEL 3 | BISC DOCE FOLHADO ZE | BISC FURABOLO ZEZE L | BISC MEL BOLIN ADAMS | BISC NATA UVA ZAGONE | BISC PALITO ZEZE CHO | BISC POLVILHO CRF CL | BISC RECH NESCAU NES | BISC RECH PASSATEMPO | BISC ROSQUINHA ORQUI | BISC TORT ISABELA C | BISC WAFER BAUDUCCO | BISC WAFER ISABELA C | BISCOITO AMANTEI ZAG | BISCOITO AMANTEIGADO | BISCOITO AMENDOIN | BISCOITO DE MILHO | BISCOITO DELICIAS DA VOVO AMANTEIGADO COBERTURA CHOC. 300G | BISCOITO MESCLATO GU | BISCOITO PAL DOCE FE | BISCOITO PANINE AMEN | BISCOITO POLVILHO CR | BISCOITO ZAGONEL COC | COOKIE CHOC TODDY GO | COOKIE INT DA MAGRIN | COOKIE NESTLE ALPIN | MINI BISC ARROZ INT | TORT CHOC AV ISAB 1 | WAFEL HOL MOINHO STROOP 280G", "monthly": [20.89, 6.49, 0.0, 15.28, 31.68, 28.87, 30.44, 71.8, 109.89, 114.96, 107.2]}, {"categoria": "Bebidas", "produto": "Vinho", "qtd_compras": 17, "qtd_total_unidades": 20.0, "valor_total_gasto": 473.92, "percentual": 2.59, "preco_medio": 27.88, "qtd_descricoes": 7, "descricoes": "VH AURORA MALVASIA TARDIA 500ML | VH TTO SVE CPO LARGO | VHO BCO CHARDONNAY | VHO BCO SVE COLHEITA | VHO ROSE CHI PANUL 7 | VHO TTO CHALISE 750M | VHO TTO SUAVE PERGOL", "monthly": [26.89, 0.0, 21.89, 79.16, 43.78, 20.29, 72.79, 138.34, 39.79, 30.99, 0.0]}, {"categoria": "Vestuário", "produto": "Camiseta", "qtd_compras": 4, "qtd_total_unidades": 4.0, "valor_total_gasto": 469.6, "percentual": 2.57, "preco_medio": 117.4, "qtd_descricoes": 4, "descricoes": "CAMISETA MANGA CURTA MEIA MALHA LISO PIM | CAMISETA MANGA CURTA MEIA MALHA PERSONAG | CAMISETA MANGA LONGA MEIA MALHA LISO COM | CAMISETA MANGA LONGA MEIA MALHA LISO WAF", "monthly": [0.0, 0.0, 0.0, 0.0, 239.8, 89.9, 0.0, 0.0, 0.0, 0.0, 139.9]}, {"categoria": "Mercearia e Despensa", "produto": "Tapioca / Goma de Mandioca", "qtd_compras": 28, "qtd_total_unidades": 42.0, "valor_total_gasto": 390.98, "percentual": 2.14, "preco_medio": 13.96, "qtd_descricoes": 4, "descricoes": "GOMA MANDIOCA LOPES | TAPIOCA CRFO 1KG | TAPIOCA CRFO 500G | TAPIOCA LOPES 500G", "monthly": [5.99, 13.98, 22.98, 28.97, 12.39, 62.93, 56.95, 75.9, 40.95, 33.97, 35.97]}, {"categoria": "Vestuário", "produto": "Calça", "qtd_compras": 2, "qtd_total_unidades": 2.0, "valor_total_gasto": 339.8, "percentual": 1.86, "preco_medio": 169.9, "qtd_descricoes": 2, "descricoes": "CALCA SARJA LISO SLIM LAVADA MFM FW26 CA | CALCA TEXTURIZADO LISO COMFORT COS ELAST", "monthly": [0.0, 0.0, 0.0, 0.0, 159.9, 0.0, 0.0, 0.0, 0.0, 0.0, 179.9]}, {"categoria": "Bebidas", "produto": "Cerveja", "qtd_compras": 6, "qtd_total_unidades": 60.0, "valor_total_gasto": 308.22, "percentual": 1.68, "preco_medio": 51.37, "qtd_descricoes": 6, "descricoes": "CERV AMSTEL LT 473ML | CERV PILSEN BOHEMIA | CERVEJA BUDWEISER LT | CERVEJA CORONA EXTRA | CERVEJA PURO MALTE P | CERVEJA SPATEN N SLE", "monthly": [0.0, 0.0, 56.28, 0.0, 0.0, 23.16, 5.4, 0.0, 0.0, 164.7, 58.68]}, {"categoria": "Mercearia e Despensa", "produto": "Batata Palha", "qtd_compras": 25, "qtd_total_unidades": 33.0, "valor_total_gasto": 286.42, "percentual": 1.57, "preco_medio": 11.46, "qtd_descricoes": 7, "descricoes": "BATATA PALHA 120 G E | BATATA PALHA CEB SAL | BATATA PALHA TUTTI EF 100G | BATATA PALHA YOKI | BATATA PALHA YOKI E | BATATA PALHA YOKI T | BATATA PALHA YOKI TR", "monthly": [0.0, 7.99, 9.89, 26.57, 58.74, 51.33, 43.51, 26.97, 43.44, 17.98, 0.0]}, {"categoria": "Carnes, Aves e Peixes", "produto": "Linguiça", "qtd_compras": 18, "qtd_total_unidades": 12.904, "valor_total_gasto": 279.3, "percentual": 1.53, "preco_medio": 15.52, "qtd_descricoes": 10, "descricoes": "LING DE FRANGO RESF | LING FRANG C BACON N | LING TIPO CALAB DEF | LING TIPO CALABRESA | LING TOSCANA SU 600G | LINGUICA MISTA CONG | LINGUICA SUINA RESFR | LINGUICA TIPO CALABR | LINGUICA TOSCANA CON | LINGUICA TOSCANA FRI", "monthly": [0.0, 0.0, 37.88, 16.9, 18.89, 57.55, 71.55, 12.85, 0.0, 0.0, 63.68]}, {"categoria": "Congelados e Prontos", "produto": "Lasanha Congelada", "qtd_compras": 12, "qtd_total_unidades": 23.0, "valor_total_gasto": 277.89, "percentual": 1.52, "preco_medio": 23.16, "qtd_descricoes": 4, "descricoes": "LASANHA CONG 600G | LASANHA CONG PERDIG | LASANHA CONG PERDIGA | LASANHA CONG SEARA B", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 14.99, 82.31, 47.78, 132.81]}, {"categoria": "Hortifrúti e Ovos", "produto": "Ovo", "qtd_compras": 21, "qtd_total_unidades": 22.0, "valor_total_gasto": 264.75, "percentual": 1.45, "preco_medio": 12.61, "qtd_descricoes": 8, "descricoes": "OVO EXTRA VERMELHO | OVO GD BC C20 UN | OVO GDE BRANCO BULNE | OVOS BRANCOS JUMBO P | OVOS EXTR BRANCO C20 | OVOS GD VM DA VOVO C | OVOS HORST BRANCO TIPO GRANDE C/20UN | OVOS NATUROVOS BCO BJA 20UN", "monthly": [10.99, 25.98, 27.75, 39.48, 28.94, 28.97, 35.84, 29.84, 22.98, 0.0, 13.98]}, {"categoria": "Higiene e Farmácia", "produto": "Desodorante", "qtd_compras": 14, "qtd_total_unidades": 17.0, "valor_total_gasto": 240.85, "percentual": 1.32, "preco_medio": 17.2, "qtd_descricoes": 6, "descricoes": "DES REXONA AERO 250ML MEN V8 LV+ PG- | DESOD AERO FEM DOVE | DESOD AERO FEM REXON | DESOD AERO MASC AXE | DESOD AERO REXONA ME | DESOD SPRAY MASC AXE", "monthly": [0.0, 0.0, 38.78, 28.87, 0.0, 43.97, 53.88, 12.59, 39.28, 12.49, 10.99]}, {"categoria": "Carnes, Aves e Peixes", "produto": "Empanado de Frango", "qtd_compras": 8, "qtd_total_unidades": 13.0, "valor_total_gasto": 224.62, "percentual": 1.23, "preco_medio": 28.08, "qtd_descricoes": 3, "descricoes": "BIG CHIKEN PERDIGAO | BIG TEKITOS SEARA QU | STEAK CONG PRE FRI S", "monthly": [0.0, 0.0, 27.39, 0.0, 27.39, 27.39, 24.99, 24.99, 0.0, 4.9, 87.57]}, {"categoria": "Vestuário", "produto": "Bermuda", "qtd_compras": 2, "qtd_total_unidades": 2.0, "valor_total_gasto": 209.89, "percentual": 1.15, "preco_medio": 104.94, "qtd_descricoes": 2, "descricoes": "BERMUDA CARGO TEX PT | BERMUDA SARJA LISO COS ELASTICO BETH BS", "monthly": [89.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 119.9]}, {"categoria": "Frios e Laticínios", "produto": "Bebida Láctea", "qtd_compras": 20, "qtd_total_unidades": 26.0, "valor_total_gasto": 204.24, "percentual": 1.12, "preco_medio": 10.21, "qtd_descricoes": 6, "descricoes": "BEB LAC SANTA CLARA | BEB LAC ZL YOPRO 15G | BEB LACTEA SANTA CLA | BEBIDA LACTEA 1250ML | BEBIDA LACTEA 800ML | BEBIDA LACTEA SANTA", "monthly": [0.0, 0.0, 0.0, 40.84, 14.58, 14.58, 22.57, 22.57, 23.98, 29.56, 35.56]}, {"categoria": "Limpeza", "produto": "Lava-Roupas", "qtd_compras": 7, "qtd_total_unidades": 8.0, "valor_total_gasto": 201.23, "percentual": 1.1, "preco_medio": 28.75, "qtd_descricoes": 2, "descricoes": "LAVA ROUP LIQ BRILHA | LAVA ROUPAS LIQ BRIL", "monthly": [11.89, 0.0, 0.0, 0.0, 0.0, 54.67, 29.9, 36.99, 31.89, 35.89, 0.0]}, {"categoria": "Mercearia e Despensa", "produto": "Conservas e Enlatados", "qtd_compras": 27, "qtd_total_unidades": 38.0, "valor_total_gasto": 195.14, "percentual": 1.07, "preco_medio": 7.23, "qtd_descricoes": 9, "descricoes": "CHAMPIGNON CONS ODER | DUETO AO VAPOR FUGIN | ERVI MIL ODE200 | ERVILHA MILHO QUERO | MILHO VERDE BAND | PEPINO CONS DA SERRA | SELETA DE LEGUMES | SELETA DE LEGUMES BE | SELETA LEGUMES FUGIN", "monthly": [17.87, 16.11, 7.58, 10.57, 0.0, 9.87, 13.06, 38.71, 12.37, 41.65, 27.35]}, {"categoria": "Mercearia e Despensa", "produto": "Tempero e Caldo", "qtd_compras": 23, "qtd_total_unidades": 28.0, "valor_total_gasto": 189.78, "percentual": 1.04, "preco_medio": 8.25, "qtd_descricoes": 17, "descricoes": "ALHO E CEBOLA REFOG | CALDO LEGUMES KNORR | CALDO TAB MAGGI BACO | CALDO TAB MAGGI GALI | CALDO TAB MAGGI LEGU | CHIMICHURRI KISABOR | COLORIFICO DA TERRIN | DRY RUB BURGUER140G | DRY RUB CARNE VERM N | DRY RUB FRANGO NETAO | OREGANO QUERO POUCH | PAPRICA DOCE 15G | PAPRICA DOCE KISABOR | PIMENTA REINO PO 42G | TEMP CAIP FRANGO 40G | TEMP CEBOLA ALHO 40G | TEMPERO PARA FRANGO", "monthly": [28.87, 0.0, 71.31, 7.82, 0.0, 17.76, 7.17, 27.29, 29.56, 0.0, 0.0]}, {"categoria": "Limpeza", "produto": "Desinfetante e Limpador", "qtd_compras": 12, "qtd_total_unidades": 15.0, "valor_total_gasto": 188.46, "percentual": 1.03, "preco_medio": 15.71, "qtd_descricoes": 9, "descricoes": "DESINF GIRANDO SOL | DESINF GIRANDO SOL P | DESINFETANTE AQUAFAS | DESINFETANTE G SOL | LIMP BANHEIRO VEJA O | LIMP M USO VEJA POWE | LIMP PERF GIRANDO SO | MULTIUSO AQUAFAST LA | TIRA LIMO VEJA X-14 BANHEIRO 2EM1 CLORO ATIVO 20%DESC 500ML", "monthly": [0.0, 16.78, 0.0, 12.99, 18.9, 27.37, 22.48, 0.0, 20.98, 22.39, 46.57]}, {"categoria": "Higiene e Farmácia", "produto": "Papel Higiênico", "qtd_compras": 9, "qtd_total_unidades": 9.0, "valor_total_gasto": 188.2, "percentual": 1.03, "preco_medio": 20.91, "qtd_descricoes": 6, "descricoes": "PAPEL HIG FD FOFINHO | PAPEL HIG FD MILI | PAPEL HIG FD MIMMO 3 | PAPEL HIG FD NEVE | PAPEL HIG FT 20M L16 | PAPEL HIGIENICO CRF", "monthly": [0.0, 0.0, 25.99, 31.49, 28.98, 47.78, 17.99, 0.0, 19.99, 0.0, 15.98]}, {"categoria": "Higiene e Farmácia", "produto": "Sabonete", "qtd_compras": 16, "qtd_total_unidades": 22.0, "valor_total_gasto": 182.88, "percentual": 1.0, "preco_medio": 11.43, "qtd_descricoes": 9, "descricoes": "PACK SAB BARRA PALMO | SAB BARRA 85G 6UN | SAB BARRA ANTBAC REX | SAB BARRA ANTIBAC RE | SAB BARRA PALM FRAMB | SAB BARRA PALM KARIT | SAB LIQ LUX ORQUIDEA | SAB LIQ LUX ROSAS FR | SAB NIVEA E.DOCE OLEOS 85G", "monthly": [0.0, 15.19, 12.99, 14.35, 0.0, 31.96, 21.47, 17.19, 25.48, 22.8, 21.45]}, {"categoria": "Frios e Laticínios", "produto": "Mortadela", "qtd_compras": 16, "qtd_total_unidades": 22.386, "valor_total_gasto": 178.69, "percentual": 0.98, "preco_medio": 11.17, "qtd_descricoes": 6, "descricoes": "MORTADELA BOLOGNA FA | MORTADELA BOLOGNELLA | MORTADELA DE FRANGO | MORTADELA DEF SADIA | MORTADELA OURO PERDI | MORTADELA TIPO ALEMA", "monthly": [0.0, 0.0, 15.18, 23.37, 7.19, 24.3, 25.47, 22.55, 33.96, 8.69, 17.98]}, {"categoria": "Doces e Snacks", "produto": "Sorvete", "qtd_compras": 6, "qtd_total_unidades": 7.0, "valor_total_gasto": 174.74, "percentual": 0.96, "preco_medio": 29.12, "qtd_descricoes": 3, "descricoes": "CASQUINHA SORVETE KA | SORV LACTA 3 CHOCOLA | SORV NESTLE MOCA BRI", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 71.96, 0.0, 0.0, 0.0, 0.0, 102.78]}, {"categoria": "Mercearia e Despensa", "produto": "Macarrão", "qtd_compras": 15, "qtd_total_unidades": 26.0, "valor_total_gasto": 164.89, "percentual": 0.9, "preco_medio": 10.99, "qtd_descricoes": 8, "descricoes": "MAC GRANO DURO LINGU | MAC GRANO DURO PENNE | MAC GRANO DURO SPAGH | MAC OVOS ESPAGUETE P | MAC SEM ESPAGUETE IS | MAC SEM FURADINHO IS | MASSA ESPAGUETE 8 SE | MASSA LINGUINE C OV", "monthly": [0.0, 7.99, 23.97, 34.46, 9.58, 21.16, 22.18, 15.98, 19.58, 0.0, 9.99]}, {"categoria": "Frios e Laticínios", "produto": "Requeijão", "qtd_compras": 14, "qtd_total_unidades": 14.0, "valor_total_gasto": 162.76, "percentual": 0.89, "preco_medio": 11.63, "qtd_descricoes": 5, "descricoes": "REQUEIJAO CREM ELEGE | REQUEIJAO CREMOSO LI | REQUEIJAO ELEGE CREM | REQUEIJAO POCOS DE | REQUEIJAO TRAD CREMO", "monthly": [15.68, 14.68, 24.68, 8.49, 7.69, 34.68, 17.99, 19.89, 0.0, 18.98, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Banana", "qtd_compras": 25, "qtd_total_unidades": 25.546, "valor_total_gasto": 152.99, "percentual": 0.84, "preco_medio": 6.12, "qtd_descricoes": 5, "descricoes": "BANANA NANICA CRFO K | BANANA PRATA COMUM C | BANANA PRATA ORG KIB | BANANA PRATA ORGANICA D`FRUTA | BANANA PRATA PCT 800", "monthly": [17.75, 0.0, 5.69, 11.31, 5.99, 20.0, 22.61, 27.15, 6.32, 23.96, 12.21]}, {"categoria": "Congelados e Prontos", "produto": "Batata Congelada", "qtd_compras": 7, "qtd_total_unidades": 7.0, "valor_total_gasto": 152.96, "percentual": 0.84, "preco_medio": 21.85, "qtd_descricoes": 4, "descricoes": "BATATA CONGELADA CAR | BATATA PALITO CONG B | CORTE TRADICIONAL 10 | MCCAIN AIEFRYER EXTR", "monthly": [35.19, 0.0, 28.99, 0.0, 0.0, 0.0, 23.99, 0.0, 40.8, 23.99, 0.0]}, {"categoria": "Higiene e Farmácia", "produto": "Toalha Umedecida", "qtd_compras": 10, "qtd_total_unidades": 13.0, "valor_total_gasto": 150.68, "percentual": 0.82, "preco_medio": 15.07, "qtd_descricoes": 4, "descricoes": "TOALHA UMED CREMER P | TOALHA UMED INF PIQU | TOALHA UMEDECIDA MEU | TOALHAS UMED CASTELO", "monthly": [0.0, 0.0, 8.49, 35.37, 0.0, 23.58, 8.99, 26.88, 10.9, 8.49, 27.98]}, {"categoria": "Hortifrúti e Ovos", "produto": "Tomate", "qtd_compras": 28, "qtd_total_unidades": 14.534, "valor_total_gasto": 149.31, "percentual": 0.82, "preco_medio": 5.33, "qtd_descricoes": 5, "descricoes": "MINI TOMATE ESPECIAL | TOMATE CRFO KG | TOMATE ITALIANO CRFO | TOMATE LONGA VIDA KG | TOMATE RASTEIRO KG", "monthly": [13.81, 17.02, 9.41, 8.05, 14.86, 12.47, 11.1, 20.72, 5.61, 12.37, 23.89]}, {"categoria": "Mercearia e Despensa", "produto": "Maionese", "qtd_compras": 9, "qtd_total_unidades": 10.0, "valor_total_gasto": 145.79, "percentual": 0.8, "preco_medio": 16.2, "qtd_descricoes": 5, "descricoes": "MAION HEMMER PT 930G | MAIONESE HELLMANNS | MAIONESE HELLMANNS 5 | MAIONESE HELLMANS SC | MAIONESE ODERICH SAC", "monthly": [0.0, 0.0, 14.37, 0.0, 0.0, 10.99, 15.98, 23.49, 22.99, 34.98, 22.99]}, {"categoria": "Doces e Snacks", "produto": "Salgadinho / Chips", "qtd_compras": 6, "qtd_total_unidades": 10.0, "valor_total_gasto": 145.36, "percentual": 0.79, "preco_medio": 24.23, "qtd_descricoes": 6, "descricoes": "BATATA ELMA CHIPS RU | BATATA LAYS CLASSICA | BATATA OND CEB SALSA | CHIPS ROOTS TO GO E | SALG DORITOS QUEIJO | SNACK BAT LONG CHIPS BARBEC 75G", "monthly": [0.0, 0.0, 0.0, 7.99, 0.0, 0.0, 44.97, 7.99, 68.72, 15.69, 0.0]}, {"categoria": "Higiene e Farmácia", "produto": "Shampoo e Cabelo", "qtd_compras": 6, "qtd_total_unidades": 6.0, "valor_total_gasto": 145.05, "percentual": 0.79, "preco_medio": 24.18, "qtd_descricoes": 6, "descricoes": "ATIVA CACHOS DABELLE | COND DOVE BOND CACHO | CRM PENT TRESEMME HI | SH 350ML COND 175ML | SH DOVE BOND CACHOS | SH PANTENE LISO EXTR", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 22.19, 0.0, 0.0, 0.0, 19.9, 102.96]}, {"categoria": "Bebidas", "produto": "Refrigerante", "qtd_compras": 11, "qtd_total_unidades": 34.0, "valor_total_gasto": 143.9, "percentual": 0.79, "preco_medio": 13.08, "qtd_descricoes": 7, "descricoes": "BIPACK CCOFTAGUA PE | BIPACK CCOFTALAR PE | REFR COCA COLA 1500M | REFR PEPSI TWIST 2L | REFRIG COCA COLA ORI | REFRIG COCA COLA ZER | REFRIG PEPSI TWIST", "monthly": [0.0, 0.0, 22.98, 0.0, 7.99, 15.99, 10.39, 5.39, 18.48, 10.99, 51.69]}, {"categoria": "Casa, Cozinha e Ferramentas", "produto": "Frigideira / Panela", "qtd_compras": 2, "qtd_total_unidades": 2.0, "valor_total_gasto": 129.98, "percentual": 0.71, "preco_medio": 64.99, "qtd_descricoes": 2, "descricoes": "FRIG WOK AA TRAMONT | FRIGIDEIRA TURIM TRA", "monthly": [79.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 49.99]}, {"categoria": "Higiene e Farmácia", "produto": "Creme Dental", "qtd_compras": 10, "qtd_total_unidades": 10.0, "valor_total_gasto": 127.4, "percentual": 0.7, "preco_medio": 12.74, "qtd_descricoes": 8, "descricoes": "CR DENT COLGATE 90G NATURALS DEF REFOR | CR DENT COLGATE 90G TOTAL MINT ORIGINAL | CR DENT COLGATE LV180G PG140G TRIPLA ACAO | CR DENT SENSODYNE 66G CLINICAL WHITE | CR DENT SENSODYNE 90G ORIGINAL | CRM DENT COLGATE TT | CRM DENT SORRISO DEN | CRM DENTAL SORRISO D", "monthly": [14.99, 0.0, 18.88, 13.99, 0.0, 0.0, 5.99, 19.98, 0.0, 22.99, 30.58]}, {"categoria": "Mercearia e Despensa", "produto": "Macarrão Instantâneo", "qtd_compras": 11, "qtd_total_unidades": 46.0, "valor_total_gasto": 126.04, "percentual": 0.69, "preco_medio": 11.46, "qtd_descricoes": 2, "descricoes": "MAC INST LAMEN NISSI | MAC INST NISSIN GALI", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 12.45, 10.76, 25.91, 9.96, 15.15, 51.81]}, {"categoria": "Frios e Laticínios", "produto": "Leite", "qtd_compras": 18, "qtd_total_unidades": 25.0, "valor_total_gasto": 120.94, "percentual": 0.66, "preco_medio": 6.72, "qtd_descricoes": 5, "descricoes": "LEIT ELEGE UHT S.DESN 1% 1L | LEITE UHT INT SANTA | LEITE UHT INT TIROL | LTE IN UHT DALIA VER | LTE ZL S DE S CLA 1L", "monthly": [0.0, 13.26, 7.78, 0.0, 14.97, 14.97, 4.99, 5.19, 20.16, 19.86, 19.76]}, {"categoria": "Papelaria e Embalagem", "produto": "Papel Kraft", "qtd_compras": 1, "qtd_total_unidades": 1.0, "valor_total_gasto": 120.3, "percentual": 0.66, "preco_medio": 120.3, "qtd_descricoes": 1, "descricoes": "PAPEL KRAFT 80G 40CMX150M 3255 ON PAPER PT 1 BB", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 120.3]}, {"categoria": "Padaria e Café da Manhã", "produto": "Pasta de Amendoim", "qtd_compras": 6, "qtd_total_unidades": 6.0, "valor_total_gasto": 119.26, "percentual": 0.65, "preco_medio": 19.88, "qtd_descricoes": 3, "descricoes": "PAST AMEN DACOL 500G | PASTA AMENDOIM AMEND | PASTA AMENDOIM GUIMA", "monthly": [0.0, 0.0, 0.0, 0.0, 18.59, 0.0, 15.99, 42.49, 0.0, 19.9, 22.29]}, {"categoria": "Mercearia e Despensa", "produto": "Arroz", "qtd_compras": 9, "qtd_total_unidades": 9.0, "valor_total_gasto": 119.11, "percentual": 0.65, "preco_medio": 13.23, "qtd_descricoes": 7, "descricoes": "ARR C ITL CAMIL 1KG | ARR PBO PRATO FINO | ARROZ COZ ITA TIO JO | ARROZ T.JOAO PARB 1KG | ARROZ TP1 PARB PRATO | ARROZ TP1 PARB TIO J | ARROZ TP1 PRATO FINO", "monthly": [23.89, 12.48, 5.49, 13.99, 0.0, 13.99, 13.99, 29.99, 0.0, 5.29, 0.0]}, {"categoria": "Mercearia e Despensa", "produto": "Ketchup", "qtd_compras": 9, "qtd_total_unidades": 9.0, "valor_total_gasto": 118.81, "percentual": 0.65, "preco_medio": 13.2, "qtd_descricoes": 2, "descricoes": "KETCHUP HEINZ 397G | KETCHUP HEINZ BAC CE", "monthly": [0.0, 0.0, 12.99, 0.0, 0.0, 22.48, 13.99, 26.78, 11.99, 14.79, 15.79]}, {"categoria": "Bebidas", "produto": "Energético", "qtd_compras": 11, "qtd_total_unidades": 15.0, "valor_total_gasto": 117.35, "percentual": 0.64, "preco_medio": 10.67, "qtd_descricoes": 6, "descricoes": "ENERG BALY CEREJA SE | ENERG BALY FLORIPA S | ENERG MONSTER 473ML | ENERG RED BULL WHITE S/ACUCAR 250ML | ENERGET RED BULL 250 | ENERGETICO MONSTER U", "monthly": [8.49, 0.0, 0.0, 28.47, 23.97, 0.0, 15.98, 8.97, 8.99, 10.49, 11.99]}, {"categoria": "Casa, Cozinha e Ferramentas", "produto": "Utensílios de Cozinha", "qtd_compras": 8, "qtd_total_unidades": 9.0, "valor_total_gasto": 114.26, "percentual": 0.62, "preco_medio": 14.28, "qtd_descricoes": 8, "descricoes": "CJ ESPATULA CORTADOR | COLHER DE SERVIR NYL | COLHER SERVIR SIL SO | COLHER SOBRE CRF HOM | ESPATULA PERFURADA N | ESPATULA SILICONE CR | FAQUEIRO GAMBOA TRAM | SACA ROLHA ABR GARRA", "monthly": [108.88, 0.0, 0.0, 0.0, 0.0, 0.0, 5.38, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Carnes, Aves e Peixes", "produto": "Carne Suína", "qtd_compras": 11, "qtd_total_unidades": 6.38, "valor_total_gasto": 111.69, "percentual": 0.61, "preco_medio": 10.15, "qtd_descricoes": 5, "descricoes": "BIFE PERNIL KG | COPA LOMBO SUINA AT | COSTELA SUINA FAT KG | PALETA PURURCA KG | PERNIL PURURUCA KG", "monthly": [0.0, 0.0, 22.83, 12.94, 0.0, 54.33, 10.51, 0.0, 11.08, 0.0, 0.0]}, {"categoria": "Limpeza", "produto": "Saco de Lixo e Plástico", "qtd_compras": 6, "qtd_total_unidades": 7.0, "valor_total_gasto": 107.03, "percentual": 0.59, "preco_medio": 17.84, "qtd_descricoes": 6, "descricoes": "SACO P LIXO EMBALI | SACO P LIXO EMBALIXO | SACO PARA LIXO 15LT LEITOSO RECICLADO POLISAC DOVER PT 50 UN | SACO PARA LIXO 30LT LEITOSO RECICLADO POLISAC DOVER PT 50 UN | SACO PARA LIXO 50LT LEITOSO RECICLADO POLISAC DOVER PT 50 UN | SACO PLASTICO EMBAFR", "monthly": [0.0, 0.0, 12.99, 0.0, 0.0, 9.96, 0.0, 3.98, 0.0, 0.0, 80.1]}, {"categoria": "Limpeza", "produto": "Purificador de Ar", "qtd_compras": 3, "qtd_total_unidades": 3.0, "valor_total_gasto": 101.67, "percentual": 0.56, "preco_medio": 33.89, "qtd_descricoes": 2, "descricoes": "PURIF GLADE AGUAS FL | PURIF GLADE LEM INFA", "monthly": [30.29, 0.0, 0.0, 0.0, 0.0, 33.19, 0.0, 0.0, 0.0, 0.0, 38.19]}, {"categoria": "Higiene e Farmácia", "produto": "Escova Dental", "qtd_compras": 4, "qtd_total_unidades": 4.0, "valor_total_gasto": 101.37, "percentual": 0.55, "preco_medio": 25.34, "qtd_descricoes": 4, "descricoes": "ESC DENT COLGATE TOT | ESC DENT SAO JOAO PRO SLIM EXTRAMACIA 2U | ESC DENTAL COLGATE | ESC DENTAL GREEN PRO", "monthly": [0.0, 0.0, 0.0, 61.19, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 40.18]}, {"categoria": "Higiene e Farmácia", "produto": "Skincare e Protetor Solar", "qtd_compras": 2, "qtd_total_unidades": 2.0, "valor_total_gasto": 94.89, "percentual": 0.52, "preco_medio": 47.45, "qtd_descricoes": 2, "descricoes": "GEL LIMP FACIAL SALLVE 300ML NIACINAMIDA | PROT MEDCLINICAL FACIAL FPS30 60G", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 94.89, 0.0, 0.0, 0.0]}, {"categoria": "Padaria e Café da Manhã", "produto": "Bolo / Cuca", "qtd_compras": 3, "qtd_total_unidades": 2.48, "valor_total_gasto": 93.91, "percentual": 0.51, "preco_medio": 31.3, "qtd_descricoes": 3, "descricoes": "BOLO AIPIM REDONDO | BOLO DECORADO KG | CUCA SBRUZZI PREM AVELA 700G", "monthly": [0.0, 23.49, 0.0, 0.0, 0.0, 0.0, 52.49, 0.0, 17.93, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Melão", "qtd_compras": 10, "qtd_total_unidades": 8.884, "valor_total_gasto": 90.4, "percentual": 0.49, "preco_medio": 9.04, "qtd_descricoes": 5, "descricoes": "MELAO AMARELO CRFO K | MELAO CANTALUPE CRFO | MELAO ESPANHOL KG | MELAO GALIA CRFO KG | MELAO REDINHA KG", "monthly": [3.15, 27.44, 0.0, 26.16, 0.0, 33.65, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Bebidas", "produto": "Chá / Mate", "qtd_compras": 8, "qtd_total_unidades": 8.0, "valor_total_gasto": 90.22, "percentual": 0.49, "preco_medio": 11.28, "qtd_descricoes": 6, "descricoes": "CHA LEAO FUZE CAM CI | CHA MATE LEAO 100G | CHA MATE LEAO GUARA | CHA MATE LEAO PESS T | CHA MATE NATURAL MAT | CHA TEA BAG MATE LEA", "monthly": [0.0, 0.0, 0.0, 13.29, 0.0, 15.89, 13.29, 14.09, 14.09, 8.69, 10.88]}, {"categoria": "Higiene e Farmácia", "produto": "Barbear", "qtd_compras": 4, "qtd_total_unidades": 4.0, "valor_total_gasto": 89.45, "percentual": 0.49, "preco_medio": 22.36, "qtd_descricoes": 4, "descricoes": "AP BARBA DESC PRESTO | CR BARB BOZZANO 65G REFRESCANTE | ESP BARB BOZZANO 193G HIDRATACAO | ESP BARB BOZZANO 193G PELE SENSIVEL", "monthly": [0.0, 0.0, 12.49, 16.98, 29.99, 0.0, 0.0, 0.0, 0.0, 29.99, 0.0]}, {"categoria": "Carnes, Aves e Peixes", "produto": "Peixe", "qtd_compras": 3, "qtd_total_unidades": 3.0, "valor_total_gasto": 85.68, "percentual": 0.47, "preco_medio": 28.56, "qtd_descricoes": 2, "descricoes": "FILE POLACA DO AL | FILE TILAP CONG PES", "monthly": [0.0, 0.0, 0.0, 39.89, 0.0, 27.89, 17.9, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Alface", "qtd_compras": 18, "qtd_total_unidades": 18.0, "valor_total_gasto": 82.21, "percentual": 0.45, "preco_medio": 4.57, "qtd_descricoes": 6, "descricoes": "ALFACE AMERICANA BAN | ALFACE AMERICANA SIN | ALFACE CRESP ACQUA HIDRO UN | ALFACE CRESPA MIMO 150G | ALFACE CRESPA ORG OR | ALFACE CRESPA VERDE", "monthly": [7.84, 20.86, 8.88, 9.88, 7.98, 4.91, 0.0, 3.99, 0.0, 0.0, 17.87]}, {"categoria": "Doces e Snacks", "produto": "Bala e Chiclete", "qtd_compras": 19, "qtd_total_unidades": 21.0, "valor_total_gasto": 77.89, "percentual": 0.43, "preco_medio": 4.1, "qtd_descricoes": 12, "descricoes": "BALA DE GELATINA DEN | BALA DURA HALLS EXTR | BALA GELAT FINI TUBE | CHICLE TRIDENT HORTELA 8G MDLZ | FREEGELLS CHICLE GUM EXTRA FORTE | GOM MAS MEN 3CA 8 5G | GOM MAS MEN 3MI 8 5G | GOMA MASCAR BLUE RAS | GOMA MASCAR FRESH MI | GOMA MASCAR TRIDENT | HALLS LYPTOS MENTA | TRIDENT 5UN MENTA", "monthly": [3.09, 0.0, 8.78, 2.99, 0.0, 0.0, 14.05, 10.97, 9.98, 20.75, 7.28]}, {"categoria": "Mercearia e Despensa", "produto": "Extrato e Molho de Tomate", "qtd_compras": 16, "qtd_total_unidades": 25.0, "valor_total_gasto": 77.54, "percentual": 0.42, "preco_medio": 4.85, "qtd_descricoes": 4, "descricoes": "EXTRATO TOM ELEFANTE | EXTRATO TOMATE ELEFA | EXTRATO TOMATE SO FR | MOLHO DE TOMATE TRAD", "monthly": [0.0, 6.29, 5.94, 0.0, 4.76, 9.58, 3.57, 13.17, 14.7, 11.84, 7.69]}, {"categoria": "Frios e Laticínios", "produto": "Presunto e Apresuntado", "qtd_compras": 5, "qtd_total_unidades": 9.0, "valor_total_gasto": 77.41, "percentual": 0.42, "preco_medio": 15.48, "qtd_descricoes": 4, "descricoes": "APRESUNTADO FATIADO | PRESUNTO COZIDO SADI | PRESUNTO FATIADO | PRESUNTO FATIADO LEV", "monthly": [0.0, 0.0, 0.0, 0.0, 11.69, 0.0, 0.0, 21.78, 0.0, 15.38, 28.56]}, {"categoria": "Higiene e Farmácia", "produto": "Farmácia e Suplementos", "qtd_compras": 4, "qtd_total_unidades": 4.0, "valor_total_gasto": 76.69, "percentual": 0.42, "preco_medio": 19.17, "qtd_descricoes": 4, "descricoes": "K-MED 50G CIMED | NUTRA VITTA GRIP CAFEINA ARGIN VIT C,E,D ZINCO ACETIL 10CAP SOROCAPS | PRESERV PRUDENCE LV8 PG6 EG ULTRA SENSIVEL | RESFBEN PASTILHAS PROPOLIS VERDE+VITAMINA C", "monthly": [39.89, 0.0, 0.0, 21.9, 14.9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Vestuário", "produto": "Cueca", "qtd_compras": 2, "qtd_total_unidades": 2.0, "valor_total_gasto": 74.98, "percentual": 0.41, "preco_medio": 37.49, "qtd_descricoes": 2, "descricoes": "CUECA BOXER LUPO MIC | CUECA BOXER PTO M", "monthly": [24.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 49.99, 0.0, 0.0, 0.0]}, {"categoria": "Carnes, Aves e Peixes", "produto": "Salsicha", "qtd_compras": 4, "qtd_total_unidades": 6.738, "valor_total_gasto": 71.28, "percentual": 0.39, "preco_medio": 17.82, "qtd_descricoes": 3, "descricoes": "SALS SEARA HOT DOG | SALSICHA HOT DOG AUR | SALSICHA HOT DOG KG", "monthly": [0.0, 0.0, 0.0, 5.73, 9.62, 0.0, 28.95, 0.0, 0.0, 0.0, 26.98]}, {"categoria": "Carnes, Aves e Peixes", "produto": "Bacon", "qtd_compras": 5, "qtd_total_unidades": 1.344, "valor_total_gasto": 69.85, "percentual": 0.38, "preco_medio": 13.97, "qtd_descricoes": 4, "descricoes": "BACON DEFUMADO BORRU | BACON DEFUMADO PED K | BACON EXT PERNIL PD | BACON KVC DALIA KG", "monthly": [0.0, 14.95, 0.0, 0.0, 0.0, 16.16, 28.24, 10.5, 0.0, 0.0, 0.0]}, {"categoria": "Padaria e Café da Manhã", "produto": "Wrap / Rap10", "qtd_compras": 5, "qtd_total_unidades": 5.0, "valor_total_gasto": 68.92, "percentual": 0.38, "preco_medio": 13.78, "qtd_descricoes": 3, "descricoes": "RAP 10 PULMAN 297G | WRAP QUALIBREAD TRAD | WRAP WICKBOLD TA PRO", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 29.96, 38.96, 0.0]}, {"categoria": "Papelaria e Embalagem", "produto": "Fita Adesiva", "qtd_compras": 1, "qtd_total_unidades": 1.0, "valor_total_gasto": 68.9, "percentual": 0.38, "preco_medio": 68.9, "qtd_descricoes": 1, "descricoes": "FITA ADESIVA PAPEL KRAFT 50MMX50M TARTAM 3M PT 2 UN", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 68.9]}, {"categoria": "Hortifrúti e Ovos", "produto": "Brócolis / Couve-Flor", "qtd_compras": 9, "qtd_total_unidades": 12.0, "valor_total_gasto": 66.79, "percentual": 0.37, "preco_medio": 7.42, "qtd_descricoes": 5, "descricoes": "BROCOLIS BANDEJA 250 | BROCOLIS DICO UN | BROCOLIS HIBRIDO GRA | BROCOLIS SINVAL BDJ | MIX FLORES BANDEJA 2", "monthly": [8.88, 13.98, 0.0, 0.0, 6.99, 15.98, 14.97, 0.0, 5.99, 0.0, 0.0]}, {"categoria": "Congelados e Prontos", "produto": "Polenta Congelada", "qtd_compras": 7, "qtd_total_unidades": 7.0, "valor_total_gasto": 65.83, "percentual": 0.36, "preco_medio": 9.4, "qtd_descricoes": 2, "descricoes": "POLENTA PALITO CONG | POLENTA PALITO MELHO", "monthly": [4.99, 0.0, 8.99, 0.0, 4.99, 19.89, 0.0, 17.98, 8.99, 0.0, 0.0]}, {"categoria": "Padaria e Café da Manhã", "produto": "Achocolatado", "qtd_compras": 5, "qtd_total_unidades": 5.0, "valor_total_gasto": 65.15, "percentual": 0.36, "preco_medio": 13.03, "qtd_descricoes": 3, "descricoes": "ACHOC PIRAKIDS 1L | ACHOC PO NESCAU SACH | ACHOCOLATADO PO NESC", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8.99, 19.69, 0.0, 36.47]}, {"categoria": "Bebidas", "produto": "Suco", "qtd_compras": 6, "qtd_total_unidades": 6.0, "valor_total_gasto": 64.08, "percentual": 0.35, "preco_medio": 10.68, "qtd_descricoes": 4, "descricoes": "PLENNO SUCO DE LARAN | SC ONE INT LAR 900ML | SUCO REF NAT ONE PIN | SUCO REFR NATURAL ON", "monthly": [13.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 14.68, 18.99, 17.38]}, {"categoria": "Casa, Cozinha e Ferramentas", "produto": "Ferramentas e Adesivos", "qtd_compras": 4, "qtd_total_unidades": 4.0, "valor_total_gasto": 62.46, "percentual": 0.34, "preco_medio": 15.62, "qtd_descricoes": 4, "descricoes": "BROCA VIDEA PARA CO | COLA SUP BONDER ORIG | DUREPOXI BLISTER LOC | FIXA FORTE INTERNO S", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8.49, 53.97, 0.0, 0.0, 0.0]}, {"categoria": "Mercearia e Despensa", "produto": "Óleo e Azeite", "qtd_compras": 5, "qtd_total_unidades": 6.0, "valor_total_gasto": 61.93, "percentual": 0.34, "preco_medio": 12.39, "qtd_descricoes": 3, "descricoes": "AZEITE PTG EXT VIRG | OLEO SOJA PET 900ML | OLEO SOJA VITALIV", "monthly": [28.99, 0.0, 11.5, 0.0, 6.99, 0.0, 6.96, 0.0, 7.49, 0.0, 0.0]}, {"categoria": "Congelados e Prontos", "produto": "Anéis de Cebola", "qtd_compras": 4, "qtd_total_unidades": 4.0, "valor_total_gasto": 55.75, "percentual": 0.3, "preco_medio": 13.94, "qtd_descricoes": 1, "descricoes": "EMPANADO ANEIS CEBOL", "monthly": [0.0, 11.93, 19.89, 0.0, 23.93, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Mamão", "qtd_compras": 8, "qtd_total_unidades": 6.37, "valor_total_gasto": 53.12, "percentual": 0.29, "preco_medio": 6.64, "qtd_descricoes": 1, "descricoes": "MAMAO FORMOSA CRFO K", "monthly": [16.92, 21.42, 4.7, 10.08, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Abacaxi", "qtd_compras": 7, "qtd_total_unidades": 7.0, "valor_total_gasto": 52.9, "percentual": 0.29, "preco_medio": 7.56, "qtd_descricoes": 3, "descricoes": "ABACAXI PEROLA CRFO | ABACAXI PEROLA UN | ABACAXI TERRA DE ARE", "monthly": [11.95, 33.96, 0.0, 6.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Mercearia e Despensa", "produto": "Molho Shoyu", "qtd_compras": 4, "qtd_total_unidades": 4.0, "valor_total_gasto": 52.26, "percentual": 0.29, "preco_medio": 13.06, "qtd_descricoes": 3, "descricoes": "MOLHO SHOYO KARUI LI | MOLHO SHOYO KARUI TR | MOLHO SOJA SAKURA TR", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 10.68, 20.79, 20.79, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Manga", "qtd_compras": 7, "qtd_total_unidades": 6.526, "valor_total_gasto": 51.41, "percentual": 0.28, "preco_medio": 7.34, "qtd_descricoes": 2, "descricoes": "MANGA TOMMY CRFO KG | MANGA TOMMY ROSA KG", "monthly": [0.0, 4.4, 0.0, 29.61, 0.0, 0.0, 17.4, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Uva", "qtd_compras": 6, "qtd_total_unidades": 5.855, "valor_total_gasto": 48.19, "percentual": 0.26, "preco_medio": 8.03, "qtd_descricoes": 6, "descricoes": "UVA BRANCA S SMT NAT | UVA NIAG BCA | UVA NIAGARA KG | UVA PRETA S SMT NATU | UVA VERM S SMT NATUR | UVA VITORIA 400G", "monthly": [8.99, 0.0, 9.24, 11.99, 9.99, 0.0, 0.0, 0.0, 7.98, 0.0, 0.0]}, {"categoria": "Bebidas", "produto": "Água de Coco", "qtd_compras": 3, "qtd_total_unidades": 5.0, "valor_total_gasto": 47.85, "percentual": 0.26, "preco_medio": 15.95, "qtd_descricoes": 1, "descricoes": "AGUA COCO SOCOCO 1L", "monthly": [0.0, 0.0, 17.5, 4.37, 0.0, 0.0, 0.0, 0.0, 25.98, 0.0, 0.0]}, {"categoria": "Padaria e Café da Manhã", "produto": "Mel", "qtd_compras": 3, "qtd_total_unidades": 3.0, "valor_total_gasto": 46.17, "percentual": 0.25, "preco_medio": 15.39, "qtd_descricoes": 2, "descricoes": "MEL HOLANDA BISNAGA | MEL PURO BALDONI SIL", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 26.18, 0.0, 0.0, 0.0, 19.99, 0.0]}, {"categoria": "Casa, Cozinha e Ferramentas", "produto": "Plantas e Flores", "qtd_compras": 1, "qtd_total_unidades": 1.0, "valor_total_gasto": 42.99, "percentual": 0.24, "preco_medio": 42.99, "qtd_descricoes": 1, "descricoes": "ORQUIDEA PHALEN MINI", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 42.99, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Frios e Laticínios", "produto": "Creme de Leite", "qtd_compras": 5, "qtd_total_unidades": 9.0, "valor_total_gasto": 39.91, "percentual": 0.22, "preco_medio": 7.98, "qtd_descricoes": 4, "descricoes": "CREME LEITE LEVISSI | CREME LEITE NESTLE L | CREME LEITE NESTLE T | CREME LEITE UHT TIRO", "monthly": [0.0, 5.49, 6.58, 13.16, 0.0, 9.19, 0.0, 5.49, 0.0, 0.0, 0.0]}, {"categoria": "Casa, Cozinha e Ferramentas", "produto": "Filtro de Linha", "qtd_compras": 1, "qtd_total_unidades": 1.0, "valor_total_gasto": 39.9, "percentual": 0.22, "preco_medio": 39.9, "qtd_descricoes": 1, "descricoes": "FILTRO DE LINHA MULT", "monthly": [0.0, 0.0, 39.9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Casa, Cozinha e Ferramentas", "produto": "Copos e Louças", "qtd_compras": 3, "qtd_total_unidades": 5.0, "valor_total_gasto": 38.93, "percentual": 0.21, "preco_medio": 12.98, "qtd_descricoes": 3, "descricoes": "BOWL MELAMINA CRFH 1 | CJ COPO VIDRO CRFH 2 | PRATO RASO CRF HOME", "monthly": [29.95, 0.0, 0.0, 0.0, 0.0, 0.0, 8.98, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Batata", "qtd_compras": 6, "qtd_total_unidades": 6.4, "valor_total_gasto": 38.12, "percentual": 0.21, "preco_medio": 6.35, "qtd_descricoes": 2, "descricoes": "BATATA BRANCA SELEC KG | BATATA MONALISA CRFO", "monthly": [0.0, 3.86, 7.04, 6.49, 0.0, 12.7, 8.03, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Limpeza", "produto": "Esponja", "qtd_compras": 6, "qtd_total_unidades": 6.0, "valor_total_gasto": 37.43, "percentual": 0.2, "preco_medio": 6.24, "qtd_descricoes": 4, "descricoes": "ESPONJA DE LA DE ACO | ESPONJA M USO SCOTH | ESPONJA NAO RISCA AZ | ESPONJA SCOTCH BRITE", "monthly": [0.0, 0.0, 2.99, 7.79, 0.0, 0.0, 0.0, 5.99, 0.0, 14.47, 6.19]}, {"categoria": "Padaria e Café da Manhã", "produto": "Filtro de Café", "qtd_compras": 7, "qtd_total_unidades": 7.0, "valor_total_gasto": 35.93, "percentual": 0.2, "preco_medio": 5.13, "qtd_descricoes": 3, "descricoes": "FILTRO BRIGITTA 103 | FILTRO DE PAPEL 3 CO | FILTRO PAPEL GDE 103", "monthly": [5.49, 0.0, 0.0, 10.48, 0.0, 0.0, 4.99, 4.99, 4.99, 0.0, 4.99]}, {"categoria": "Doces e Snacks", "produto": "Doces de Padaria", "qtd_compras": 3, "qtd_total_unidades": 1.348, "valor_total_gasto": 33.13, "percentual": 0.18, "preco_medio": 11.04, "qtd_descricoes": 3, "descricoes": "MINI FOLHADO GOIABA KG | PROFITEROLES CHOC KG | SUSPIRO TRADICIONAL", "monthly": [0.0, 0.0, 6.99, 0.0, 0.0, 26.14, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Cebola", "qtd_compras": 16, "qtd_total_unidades": 5.7, "valor_total_gasto": 31.76, "percentual": 0.17, "preco_medio": 1.99, "qtd_descricoes": 3, "descricoes": "CEBOLA CRFO KG | CEBOLA IMPORTADA KG | CEBOLA KG", "monthly": [4.1, 4.09, 2.17, 0.0, 0.0, 2.19, 0.0, 5.44, 3.29, 7.11, 3.37]}, {"categoria": "Padaria e Café da Manhã", "produto": "Granola", "qtd_compras": 2, "qtd_total_unidades": 1.195, "valor_total_gasto": 30.89, "percentual": 0.17, "preco_medio": 15.45, "qtd_descricoes": 2, "descricoes": "GRANOLA COM FRUTAS C | GRANOLA PREMIUM KG", "monthly": [0.0, 0.0, 0.0, 17.9, 0.0, 0.0, 12.99, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Vestuário", "produto": "Meia", "qtd_compras": 1, "qtd_total_unidades": 1.0, "valor_total_gasto": 29.99, "percentual": 0.16, "preco_medio": 29.99, "qtd_descricoes": 1, "descricoes": "KIT 10 MEIAS CANO CU", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 29.99, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Doces e Snacks", "produto": "Amendoim e Castanhas", "qtd_compras": 3, "qtd_total_unidades": 3.0, "valor_total_gasto": 28.87, "percentual": 0.16, "preco_medio": 9.62, "qtd_descricoes": 3, "descricoes": "AMENDOIM TORRADO NUT | CASTANHA CAJU DUNORT | CASTANHA DE CAJU AMI", "monthly": [0.0, 0.0, 0.0, 15.89, 0.0, 0.0, 6.99, 5.99, 0.0, 0.0, 0.0]}, {"categoria": "Congelados e Prontos", "produto": "Pizza / Calzone", "qtd_compras": 2, "qtd_total_unidades": 2.0, "valor_total_gasto": 28.48, "percentual": 0.16, "preco_medio": 14.24, "qtd_descricoes": 2, "descricoes": "CALZONE CONG CALABRE | PIZZA DE CALABRESA C", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 14.99, 0.0, 13.49, 0.0, 0.0]}, {"categoria": "Doces e Snacks", "produto": "Pão de Mel", "qtd_compras": 3, "qtd_total_unidades": 3.0, "valor_total_gasto": 25.87, "percentual": 0.14, "preco_medio": 8.62, "qtd_descricoes": 2, "descricoes": "PAO MEL KLAIN 250G | PAO MEL KLAIN C 250G", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 16.38, 9.49, 0.0, 0.0, 0.0]}, {"categoria": "Mercearia e Despensa", "produto": "Vinagre", "qtd_compras": 3, "qtd_total_unidades": 3.0, "valor_total_gasto": 24.77, "percentual": 0.14, "preco_medio": 8.26, "qtd_descricoes": 2, "descricoes": "VINAGRE CARREFOUR VI | VINAGRE VHO TTO PRIN", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8.79, 0.0, 15.98, 0.0]}, {"categoria": "Papelaria e Embalagem", "produto": "Pincel Marcador", "qtd_compras": 3, "qtd_total_unidades": 3.0, "valor_total_gasto": 24.0, "percentual": 0.13, "preco_medio": 8.0, "qtd_descricoes": 3, "descricoes": "PINCEL MARCADOR ATOMICO AZUL 1100-P PILOT BT 1 UN | PINCEL MARCADOR ATOMICO PRETO 1100-P PILOT BT 1 UN | PINCEL MARCADOR ATOMICO VERMELHO 1100-P PILOT BT 1 UN", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 24.0]}, {"categoria": "Mercearia e Despensa", "produto": "Mostarda", "qtd_compras": 2, "qtd_total_unidades": 2.0, "valor_total_gasto": 23.28, "percentual": 0.13, "preco_medio": 11.64, "qtd_descricoes": 2, "descricoes": "MOSTARDA MEL HEINZ S | MOSTARDA ODERICH SAC", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 2.49, 0.0, 20.79, 0.0, 0.0, 0.0]}, {"categoria": "Frios e Laticínios", "produto": "Manteiga", "qtd_compras": 2, "qtd_total_unidades": 2.0, "valor_total_gasto": 22.98, "percentual": 0.13, "preco_medio": 11.49, "qtd_descricoes": 2, "descricoes": "DANONE MANTEIGA 200G | MANTEIGA ELEGE EXTRA", "monthly": [0.0, 0.0, 11.99, 0.0, 0.0, 0.0, 0.0, 10.99, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Cenoura", "qtd_compras": 10, "qtd_total_unidades": 3.295, "valor_total_gasto": 22.76, "percentual": 0.12, "preco_medio": 2.28, "qtd_descricoes": 2, "descricoes": "CENOURA CRFO KG | CENOURA ORGANICA 500", "monthly": [8.19, 3.15, 0.0, 0.0, 0.0, 0.0, 0.0, 0.77, 7.48, 3.17, 0.0]}, {"categoria": "Mercearia e Despensa", "produto": "Molhos Diversos", "qtd_compras": 2, "qtd_total_unidades": 2.0, "valor_total_gasto": 22.48, "percentual": 0.12, "preco_medio": 11.24, "qtd_descricoes": 2, "descricoes": "MOL SAL LIZA ROSE 234ML | MOLHO ALHO KITANO 15", "monthly": [0.0, 15.89, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.59, 0.0]}, {"categoria": "Frios e Laticínios", "produto": "Leite Condensado", "qtd_compras": 2, "qtd_total_unidades": 3.0, "valor_total_gasto": 21.57, "percentual": 0.12, "preco_medio": 10.79, "qtd_descricoes": 2, "descricoes": "LEITE COND FRIMESA T | LEITE CONDEN 395G", "monthly": [0.0, 0.0, 6.59, 14.98, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Frios e Laticínios", "produto": "Doce de Leite", "qtd_compras": 2, "qtd_total_unidades": 2.0, "valor_total_gasto": 20.72, "percentual": 0.11, "preco_medio": 10.36, "qtd_descricoes": 2, "descricoes": "DOCE DE LEITE MU-MU | DOCE DE LEITE MUMU", "monthly": [0.0, 0.0, 0.0, 0.0, 10.49, 0.0, 0.0, 0.0, 0.0, 0.0, 10.23]}, {"categoria": "Hortifrúti e Ovos", "produto": "Pimentão", "qtd_compras": 3, "qtd_total_unidades": 1.28, "valor_total_gasto": 20.34, "percentual": 0.11, "preco_medio": 6.78, "qtd_descricoes": 3, "descricoes": "PIMENTAO AMARELO EST | PIMENTAO VERDE CAMPO | PIMENTAO VERM ESTUFA", "monthly": [0.0, 0.0, 20.34, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Bergamota / Mexerica", "qtd_compras": 6, "qtd_total_unidades": 4.86, "valor_total_gasto": 20.21, "percentual": 0.11, "preco_medio": 3.37, "qtd_descricoes": 2, "descricoes": "BERGAMOTA KG | MEXERICA PONKAN CRFO", "monthly": [0.0, 0.0, 0.0, 0.0, 7.93, 5.72, 0.0, 0.0, 0.0, 0.0, 6.56]}, {"categoria": "Hortifrúti e Ovos", "produto": "Morango", "qtd_compras": 3, "qtd_total_unidades": 3.0, "valor_total_gasto": 19.94, "percentual": 0.11, "preco_medio": 6.65, "qtd_descricoes": 1, "descricoes": "MORANG BD 200G", "monthly": [5.99, 4.96, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8.99, 0.0, 0.0]}, {"categoria": "Higiene e Farmácia", "produto": "Cotonete", "qtd_compras": 1, "qtd_total_unidades": 2.0, "valor_total_gasto": 18.78, "percentual": 0.1, "preco_medio": 18.78, "qtd_descricoes": 1, "descricoes": "HASTE FLEXIVEL COTON", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 18.78]}, {"categoria": "Hortifrúti e Ovos", "produto": "Ameixa", "qtd_compras": 4, "qtd_total_unidades": 1.805, "valor_total_gasto": 17.71, "percentual": 0.1, "preco_medio": 4.43, "qtd_descricoes": 3, "descricoes": "AMEIXA BR CRFO KG | AMEIXA IMPORTADA KG | AMEIXA NACIONAL KG", "monthly": [6.66, 3.05, 0.0, 8.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Limpeza", "produto": "Amaciante", "qtd_compras": 1, "qtd_total_unidades": 1.0, "valor_total_gasto": 16.99, "percentual": 0.09, "preco_medio": 16.99, "qtd_descricoes": 1, "descricoes": "AMAC CONC YPE 1L", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 16.99, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Melancia", "qtd_compras": 2, "qtd_total_unidades": 4.154, "valor_total_gasto": 16.58, "percentual": 0.09, "preco_medio": 8.29, "qtd_descricoes": 2, "descricoes": "MELANCIA CRFO KG | MELANCIA METADE CRFO", "monthly": [7.36, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 9.22, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Pêssego", "qtd_compras": 4, "qtd_total_unidades": 1.424, "valor_total_gasto": 16.42, "percentual": 0.09, "preco_medio": 4.11, "qtd_descricoes": 1, "descricoes": "PESSEGO NACIONAL CRF", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 16.42]}, {"categoria": "Hortifrúti e Ovos", "produto": "Pinhão", "qtd_compras": 2, "qtd_total_unidades": 0.79, "valor_total_gasto": 15.75, "percentual": 0.09, "preco_medio": 7.88, "qtd_descricoes": 1, "descricoes": "PINHAO CRFO KG", "monthly": [0.0, 0.0, 0.0, 6.5, 0.0, 9.25, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Congelados e Prontos", "produto": "Sanduíche Pronto", "qtd_compras": 1, "qtd_total_unidades": 0.254, "valor_total_gasto": 15.19, "percentual": 0.08, "preco_medio": 15.19, "qtd_descricoes": 1, "descricoes": "SAND BAGUETE SALAME MAGO KG", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 15.19, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Abacate", "qtd_compras": 2, "qtd_total_unidades": 2.735, "valor_total_gasto": 14.93, "percentual": 0.08, "preco_medio": 7.46, "qtd_descricoes": 1, "descricoes": "ABACATE CRFO KG", "monthly": [0.0, 0.0, 0.0, 14.93, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Frios e Laticínios", "produto": "Peito de Frango Defumado", "qtd_compras": 1, "qtd_total_unidades": 1.0, "valor_total_gasto": 13.79, "percentual": 0.08, "preco_medio": 13.79, "qtd_descricoes": 1, "descricoes": "PEITO FRGO DE EXC180", "monthly": [0.0, 0.0, 0.0, 0.0, 13.79, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Mercearia e Despensa", "produto": "Açúcar", "qtd_compras": 4, "qtd_total_unidades": 4.0, "valor_total_gasto": 13.76, "percentual": 0.08, "preco_medio": 3.44, "qtd_descricoes": 1, "descricoes": "ACUCAR REF BARRA 1KG", "monthly": [0.0, 0.0, 0.0, 3.59, 3.49, 3.49, 0.0, 0.0, 0.0, 3.19, 0.0]}, {"categoria": "Congelados e Prontos", "produto": "Aipim Congelado", "qtd_compras": 1, "qtd_total_unidades": 2.0, "valor_total_gasto": 11.98, "percentual": 0.07, "preco_medio": 11.98, "qtd_descricoes": 1, "descricoes": "AIPIM MELHOR CONGELA", "monthly": [0.0, 0.0, 11.98, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Beterraba", "qtd_compras": 2, "qtd_total_unidades": 2.0, "valor_total_gasto": 11.98, "percentual": 0.07, "preco_medio": 5.99, "qtd_descricoes": 1, "descricoes": "BETERRABA RALADA LEO", "monthly": [0.0, 0.0, 0.0, 11.98, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Laranja", "qtd_compras": 3, "qtd_total_unidades": 1.751, "valor_total_gasto": 11.94, "percentual": 0.07, "preco_medio": 3.98, "qtd_descricoes": 2, "descricoes": "LARANJA IMPORTADA KG | LARANJA PERA CRFO KG", "monthly": [0.0, 0.0, 0.0, 11.94, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Frios e Laticínios", "produto": "Iogurte", "qtd_compras": 1, "qtd_total_unidades": 1.0, "valor_total_gasto": 11.89, "percentual": 0.07, "preco_medio": 11.89, "qtd_descricoes": 1, "descricoes": "IOGURTE GREGO 450G", "monthly": [11.89, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Caqui", "qtd_compras": 2, "qtd_total_unidades": 1.248, "valor_total_gasto": 9.97, "percentual": 0.05, "preco_medio": 4.99, "qtd_descricoes": 1, "descricoes": "CAQUI CHOCOLATE CRFO", "monthly": [0.0, 0.0, 0.0, 5.26, 4.71, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Mercearia e Despensa", "produto": "Farinha e Farofa", "qtd_compras": 2, "qtd_total_unidades": 2.0, "valor_total_gasto": 9.06, "percentual": 0.05, "preco_medio": 4.53, "qtd_descricoes": 2, "descricoes": "FAROFA MIX 400G | FNHA TR RESEFLOR 1K", "monthly": [0.0, 0.0, 0.0, 0.0, 3.27, 0.0, 0.0, 5.79, 0.0, 0.0, 0.0]}, {"categoria": "Padaria e Café da Manhã", "produto": "Geleia", "qtd_compras": 2, "qtd_total_unidades": 2.0, "valor_total_gasto": 8.57, "percentual": 0.05, "preco_medio": 4.29, "qtd_descricoes": 2, "descricoes": "GELEIA AMORA S ADI A | GELEIA UVA 280G", "monthly": [8.57, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Doces e Snacks", "produto": "Barra de Cereal / Nuts", "qtd_compras": 2, "qtd_total_unidades": 2.0, "valor_total_gasto": 8.25, "percentual": 0.05, "preco_medio": 4.12, "qtd_descricoes": 2, "descricoes": "BARRA CEREAL CRF CLA | BARRA NUTS CLASSICA 25G 4743 NUTRY UN 1 UN", "monthly": [0.0, 0.0, 2.95, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 5.3]}, {"categoria": "Mercearia e Despensa", "produto": "Uva Passa", "qtd_compras": 1, "qtd_total_unidades": 1.0, "valor_total_gasto": 6.99, "percentual": 0.04, "preco_medio": 6.99, "qtd_descricoes": 1, "descricoes": "UVA PASSA ESCURA SC", "monthly": [0.0, 0.0, 0.0, 6.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Padaria e Café da Manhã", "produto": "Pão de Queijo", "qtd_compras": 1, "qtd_total_unidades": 1.0, "valor_total_gasto": 5.99, "percentual": 0.03, "preco_medio": 5.99, "qtd_descricoes": 1, "descricoes": "PAO DE QUEIJO CONG S", "monthly": [5.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Bebidas", "produto": "Bebida Vegetal", "qtd_compras": 1, "qtd_total_unidades": 2.0, "valor_total_gasto": 5.96, "percentual": 0.03, "preco_medio": 5.96, "qtd_descricoes": 1, "descricoes": "BEB ORG CAS CAJU POS", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 5.96]}, {"categoria": "Limpeza", "produto": "Álcool", "qtd_compras": 1, "qtd_total_unidades": 1.0, "valor_total_gasto": 5.89, "percentual": 0.03, "preco_medio": 5.89, "qtd_descricoes": 1, "descricoes": "ALCOOL LIQ TUPI BICA", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 5.89, 0.0, 0.0]}, {"categoria": "Padaria e Café da Manhã", "produto": "Torrada", "qtd_compras": 1, "qtd_total_unidades": 1.0, "valor_total_gasto": 4.99, "percentual": 0.03, "preco_medio": 4.99, "qtd_descricoes": 1, "descricoes": "TORRADA BAUDUCCO TRA", "monthly": [4.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Pepino", "qtd_compras": 1, "qtd_total_unidades": 0.45, "valor_total_gasto": 4.5, "percentual": 0.02, "preco_medio": 4.5, "qtd_descricoes": 1, "descricoes": "PEPINO KG", "monthly": [0.0, 4.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Limpeza", "produto": "Detergente", "qtd_compras": 2, "qtd_total_unidades": 2.0, "valor_total_gasto": 4.17, "percentual": 0.02, "preco_medio": 2.08, "qtd_descricoes": 2, "descricoes": "DET LIMPOL CRI 500ML | DETERG YPE CL 500M", "monthly": [2.28, 1.89, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Limpeza", "produto": "Água Sanitária", "qtd_compras": 1, "qtd_total_unidades": 1.0, "valor_total_gasto": 3.99, "percentual": 0.02, "preco_medio": 3.99, "qtd_descricoes": 1, "descricoes": "AGUA SANIT YPE 1L", "monthly": [3.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Goiaba", "qtd_compras": 1, "qtd_total_unidades": 0.37, "valor_total_gasto": 3.7, "percentual": 0.02, "preco_medio": 3.7, "qtd_descricoes": 1, "descricoes": "GOIABA VERMELHA CRFO", "monthly": [0.0, 0.0, 0.0, 0.0, 3.7, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Mercearia e Despensa", "produto": "Sal", "qtd_compras": 1, "qtd_total_unidades": 1.0, "valor_total_gasto": 2.99, "percentual": 0.02, "preco_medio": 2.99, "qtd_descricoes": 1, "descricoes": "SAL REFINADO 1KG", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.99, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Tempero Verde", "qtd_compras": 1, "qtd_total_unidades": 1.0, "valor_total_gasto": 2.89, "percentual": 0.02, "preco_medio": 2.89, "qtd_descricoes": 1, "descricoes": "TEMPERO VERDE SINVAL", "monthly": [0.0, 0.0, 2.89, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Limão", "qtd_compras": 1, "qtd_total_unidades": 0.605, "valor_total_gasto": 2.41, "percentual": 0.01, "preco_medio": 2.41, "qtd_descricoes": 1, "descricoes": "LIMAO TAHITI CRFO KG", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 2.41, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Alho", "qtd_compras": 1, "qtd_total_unidades": 0.115, "valor_total_gasto": 2.29, "percentual": 0.01, "preco_medio": 2.29, "qtd_descricoes": 1, "descricoes": "ALHO GRANEL CRFO KG", "monthly": [2.29, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Repolho", "qtd_compras": 1, "qtd_total_unidades": 0.399, "valor_total_gasto": 2.19, "percentual": 0.01, "preco_medio": 2.19, "qtd_descricoes": 1, "descricoes": "REPOLHO ROXO KG", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.19, 0.0, 0.0]}, {"categoria": "Hortifrúti e Ovos", "produto": "Abóbora", "qtd_compras": 1, "qtd_total_unidades": 0.456, "valor_total_gasto": 1.82, "percentual": 0.01, "preco_medio": 1.82, "qtd_descricoes": 1, "descricoes": "ABOBORA KABOTIAJAPON", "monthly": [1.82, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}]};
+
+    const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const pct = (v) => Number(v || 0).toFixed(1).replace('.', ',') + '%';
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+    const hasChart = typeof Chart !== 'undefined';
+    if (!hasChart) {
+      document.getElementById('offline-warn').style.display = 'flex';
+    }
+
+    // Banner de cobertura
+    const k = DATA.kpis;
+    document.getElementById('coverage-banner').innerHTML = `
+      <div><strong>Cobertura dos dados:</strong> ${k.nfce_extracted} NFC-e detalhadas (${k.total_items.toLocaleString('pt-BR')} itens, ${k.total_grouped_products} produtos agrupados em ${k.total_categories} categorias).</div>
+      <div>${k.pending_mod55_count} NF-e mod. 55 (gov.br/hCaptcha): ${brl(k.pending_mod55_val)} · ${k.failed_nfce_count} NFC-e indisponível na SEFAZ: ${brl(k.failed_nfce_val)}.</div>
+    `;
+
+    // 1. KPIs
+    const kpis = [
+      { label: 'Total Bruto dos Itens (NFC-e)', value: brl(k.total_gross_items), sub: `${k.total_items.toLocaleString('pt-BR')} itens em ${k.nfce_extracted} notas` },
+      { label: 'Total Líquido (CSV 122 notas)', value: brl(k.total_net_csv), sub: `NFC-e: ${brl(k.total_net_nfce)} + Mod.55: ${brl(k.pending_mod55_val)} + Indisp.: ${brl(k.failed_nfce_val)}` },
+      { label: 'Descontos Obtidos (NFC-e)', value: brl(k.total_discounts), sub: `${pct((k.total_discounts / k.total_gross_items) * 100)} sobre o bruto` },
+      { label: 'Média Mensal (Bruto Itens)', value: brl(k.avg_monthly_gross), sub: `Líquido CSV médio: ${brl(k.avg_monthly_net_csv)}/mês` },
+      { label: `Mês Pico (${k.peak_month.label})`, value: brl(k.peak_month.gross_items), sub: `${k.peak_month.item_count} itens em ${k.peak_month.nfce_count} NFC-e` },
+      { label: `Menor Mês (${k.low_month.label})`, value: brl(k.low_month.gross_items), sub: `${k.low_month.item_count} itens em ${k.low_month.nfce_count} NFC-e` },
+    ];
+    document.getElementById('kpi-grid').innerHTML = kpis.map(item => `
+      <div class="kpi-card">
+        <div class="kpi-label">${esc(item.label)}</div>
+        <div class="kpi-value">${esc(item.value)}</div>
+        <div class="kpi-sub">${esc(item.sub)}</div>
+      </div>
+    `).join('');
+
+    // MoM Strip
+    document.getElementById('mom-strip').innerHTML = DATA.monthly_series.map(m => {
+      let badge = '<span class="m-delta delta-flat">Base</span>';
+      if (m.mom_pct !== null) {
+        const cls = m.mom_pct >= 0 ? 'delta-up' : 'delta-down';
+        const sign = m.mom_pct >= 0 ? '+' : '';
+        badge = `<span class="m-delta ${cls}">${sign}${pct(m.mom_pct)}</span>`;
+      }
+      return `
+        <div class="mom-pill">
+          <div class="m-name">${esc(m.label)}</div>
+          <div class="m-val">${brl(m.gross_items)}</div>
+          ${badge}
+        </div>
+      `;
+    }).join('');
+
+    // Gráfico principal mensal
+    let mainChart = null;
+    function renderMainChart(mode) {
+      if (!hasChart) return;
+      if (mainChart) mainChart.destroy();
+      const ctx = document.getElementById('mainMonthlyChart');
+      const labels = DATA.month_labels;
+      let datasets = [];
+      let scales = { y: { beginAtZero: true, ticks: { callback: (v) => 'R$ ' + v.toLocaleString('pt-BR') } } };
+
+      if (mode === 'gross') {
+        datasets = [
+          {
+            type: 'bar',
+            label: 'Bruto dos Itens (R$)',
+            data: DATA.monthly_series.map(m => m.gross_items),
+            backgroundColor: 'rgba(37, 99, 235, 0.85)',
+            borderRadius: 6,
+          },
+          {
+            type: 'bar',
+            label: 'Descontos (R$)',
+            data: DATA.monthly_series.map(m => m.discounts),
+            backgroundColor: 'rgba(5, 150, 105, 0.85)',
+            borderRadius: 6,
+          },
+          {
+            type: 'line',
+            label: 'Média Mensal (R$)',
+            data: labels.map(() => DATA.kpis.avg_monthly_gross),
+            borderColor: '#64748b',
+            borderDash: [6, 5],
+            pointRadius: 0,
+            borderWidth: 2,
+          }
+        ];
+      } else if (mode === 'net') {
+        datasets = [
+          {
+            type: 'bar',
+            label: 'Total Líquido CSV (122 notas)',
+            data: DATA.monthly_series.map(m => m.net_csv),
+            backgroundColor: 'rgba(13, 148, 136, 0.85)',
+            borderRadius: 6,
+          },
+          {
+            type: 'line',
+            label: 'Apenas NFC-e Líquido',
+            data: DATA.monthly_series.map(m => m.net_nfce),
+            borderColor: '#2563eb',
+            backgroundColor: '#2563eb',
+            tension: 0.25,
+            borderWidth: 2.5,
+          }
+        ];
+      } else {
+        datasets = [
+          {
+            type: 'bar',
+            label: 'Qtd de Itens Comprados',
+            data: DATA.monthly_series.map(m => m.item_count),
+            backgroundColor: 'rgba(124, 58, 237, 0.8)',
+            borderRadius: 6,
+            yAxisID: 'y',
+          },
+          {
+            type: 'line',
+            label: 'Qtd de Notas (CSV)',
+            data: DATA.monthly_series.map(m => m.note_count),
+            borderColor: '#ea580c',
+            backgroundColor: '#ea580c',
+            tension: 0.25,
+            borderWidth: 2.5,
+            yAxisID: 'y1',
+          }
+        ];
+        scales = {
+          y: { beginAtZero: true, position: 'left', title: { display: true, text: 'Itens' } },
+          y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Notas' } }
+        };
+      }
+
+      mainChart = new Chart(ctx, {
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: (ctx) => mode === 'volume'
+                  ? `${ctx.dataset.label}: ${ctx.parsed.y}`
+                  : `${ctx.dataset.label}: ${brl(ctx.parsed.y)}`
+              }
+            }
+          },
+          scales
+        }
+      });
+    }
+    renderMainChart('gross');
+
+    document.getElementById('main-chart-modes').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mode]');
+      if (!btn) return;
+      document.querySelectorAll('#main-chart-modes .btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderMainChart(btn.dataset.mode);
+    });
+
+    // 2. Evolução por Categoria + Heatmap
+    let activeCats = new Set(DATA.categories.slice(0, 6).map(c => c.name));
+    let catChartType = 'bar';
+    let catChart = null;
+
+    function renderCatFilterBar() {
+      const bar = document.getElementById('cat-filter-bar');
+      bar.innerHTML = `
+        <button class="btn" id="btn-cat-top6" style="padding:4px 9px; font-size:11.5px;">Top 6</button>
+        <button class="btn" id="btn-cat-all" style="padding:4px 9px; font-size:11.5px;">Todas (13)</button>
+        <button class="btn" id="btn-cat-none" style="padding:4px 9px; font-size:11.5px;">Limpar</button>
+        ${DATA.categories.map(c => `
+          <span class="cat-pill ${activeCats.has(c.name) ? 'active' : ''}" data-cat="${esc(c.name)}">
+            <span class="cat-swatch" style="background:${c.color}"></span>${esc(c.name)}
+          </span>
+        `).join('')}
+      `;
+    }
+
+    function renderCategoryMonthlyChart() {
+      if (!hasChart) return;
+      if (catChart) catChart.destroy();
+      const ctx = document.getElementById('categoryMonthlyChart');
+      const selected = DATA.categories.filter(c => activeCats.has(c.name));
+      const isBar = catChartType === 'bar';
+
+      catChart = new Chart(ctx, {
+        type: catChartType,
+        data: {
+          labels: DATA.month_labels,
+          datasets: selected.map(c => ({
+            label: c.name,
+            data: c.monthly,
+            backgroundColor: isBar ? c.color : c.color + '22',
+            borderColor: c.color,
+            borderWidth: isBar ? 0 : 2.5,
+            tension: 0.25,
+            fill: false,
+          }))
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${brl(ctx.parsed.y)}`
+              }
+            }
+          },
+          scales: {
+            x: { stacked: isBar },
+            y: {
+              stacked: isBar,
+              beginAtZero: true,
+              ticks: { callback: (v) => 'R$ ' + v.toLocaleString('pt-BR') }
+            }
+          }
+        }
+      });
+    }
+
+    renderCatFilterBar();
+    renderCategoryMonthlyChart();
+
+    document.getElementById('cat-filter-bar').addEventListener('click', (e) => {
+      if (e.target.id === 'btn-cat-top6') {
+        activeCats = new Set(DATA.categories.slice(0, 6).map(c => c.name));
+      } else if (e.target.id === 'btn-cat-all') {
+        activeCats = new Set(DATA.categories.map(c => c.name));
+      } else if (e.target.id === 'btn-cat-none') {
+        activeCats = new Set();
+      } else {
+        const pill = e.target.closest('.cat-pill');
+        if (!pill) return;
+        const name = pill.dataset.cat;
+        if (activeCats.has(name)) activeCats.delete(name);
+        else activeCats.add(name);
+      }
+      renderCatFilterBar();
+      renderCategoryMonthlyChart();
+    });
+
+    document.getElementById('cat-chart-type').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-type]');
+      if (!btn) return;
+      document.querySelectorAll('#cat-chart-type .btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      catChartType = btn.dataset.type;
+      renderCategoryMonthlyChart();
+    });
+
+    function hexToRgb(hex) {
+      const h = hex.replace('#', '');
+      return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+    }
+
+    function renderHeatmap(selectedCat) {
+      const html = `
+        <table>
+          <thead>
+            <tr>
+              <th>Categoria</th>
+              ${DATA.month_labels.map(l => `<th class="num">${esc(l)}</th>`).join('')}
+              <th class="num">Total</th>
+              <th class="num">Média/Mês</th>
+              <th class="num">Pico/Média</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${DATA.categories.map(c => {
+              const [r, g, b] = hexToRgb(c.color);
+              const maxV = c.max_val || 1;
+              return `
+                <tr class="clickable ${c.name === selectedCat ? 'selected-row' : ''}" data-cat="${esc(c.name)}">
+                  <td><span class="cat-swatch" style="background:${c.color}; margin-right:6px;"></span><strong>${esc(c.name)}</strong></td>
+                  ${c.monthly.map(v => {
+                    const alpha = v > 0 ? Math.min(0.62, 0.08 + (v / maxV) * 0.54) : 0;
+                    const bg = v > 0 ? `rgba(${r},${g},${b},${alpha.toFixed(2)})` : 'transparent';
+                    return `<td class="heat-cell" style="background:${bg}; color:${v === 0 ? '#94a3b8' : '#0f172a'}">${v > 0 ? brl(v) : '—'}</td>`;
+                  }).join('')}
+                  <td class="num"><strong>${brl(c.total)}</strong></td>
+                  <td class="num">${brl(c.avg_monthly)}</td>
+                  <td class="num"><span class="badge ${c.peak_ratio >= 2 ? 'badge-amber' : 'badge-blue'}">${c.peak_ratio.toFixed(1).replace('.', ',')}×</span></td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+      document.getElementById('heatmap-container').innerHTML = html;
+    }
+
+    // 3. Destaques e Drill-down por categoria
+    let selectedCategory = DATA.categories[0].name;
+    let drillBarChart = null;
+    let drillLineChart = null;
+
+    function renderCategoryCards() {
+      document.getElementById('cat-cards-grid').innerHTML = DATA.categories.map(c => {
+        const top3 = c.products.slice(0, 3);
+        const restShare = Math.max(0, 1 - top3.reduce((s, p) => s + p.share_of_cat, 0));
+        const shades = [c.color, c.color + 'aa', c.color + '55'];
+        const leader = c.leader;
+        return `
+          <div class="cat-card ${c.name === selectedCategory ? 'selected' : ''}" data-cat="${esc(c.name)}">
+            <div class="cat-card-top">
+              <div class="cat-card-title">
+                <span class="cat-swatch" style="background:${c.color}"></span>
+                ${esc(c.name)}
+              </div>
+              <div class="cat-card-val">${brl(c.total)}</div>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted);">
+              <span>${pct(c.share * 100)} do total · ${c.products.length} produtos</span>
+              ${leader ? `<span class="badge ${leader.is_standout ? 'badge-amber' : 'badge-blue'}">Líder: ${esc(leader.produto)} (${pct(leader.share_of_cat * 100)})</span>` : ''}
+            </div>
+            <div class="mini-stack">
+              ${top3.map((p, idx) => `<div style="width:${(p.share_of_cat * 100).toFixed(1)}%; background:${shades[idx]};"></div>`).join('')}
+              ${restShare > 0 ? `<div style="width:${(restShare * 100).toFixed(1)}%; background:#cbd5e1;"></div>` : ''}
+            </div>
+            <ul class="cat-top-list">
+              ${top3.map((p, idx) => `
+                <li>
+                  <span>${idx + 1}. ${esc(p.produto)}</span>
+                  <span><strong>${brl(p.spend)}</strong> (${pct(p.share_of_cat * 100)})</span>
+                </li>
+              `).join('')}
+            </ul>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectCategory(catName, scrollToPanel = false) {
+      selectedCategory = catName;
+      document.getElementById('drill-select').value = catName;
+      renderHeatmap(catName);
+      renderCategoryCards();
+
+      const c = DATA.categories.find(x => x.name === catName);
+      if (!c) return;
+      document.getElementById('drill-title').textContent = `Detalhamento: ${c.name}`;
+      document.getElementById('drill-sub').textContent =
+        `Total ${brl(c.total)} (${pct(c.share * 100)} do gasto) · Média ${brl(c.avg_monthly)}/mês · Pico em ${c.max_label} (${brl(c.max_val)})`;
+
+      if (hasChart) {
+        if (drillBarChart) drillBarChart.destroy();
+        if (drillLineChart) drillLineChart.destroy();
+
+        const topProds = c.products.slice(0, 10);
+        drillBarChart = new Chart(document.getElementById('drillBarChart'), {
+          type: 'bar',
+          data: {
+            labels: topProds.map(p => p.produto),
+            datasets: [{
+              label: 'Gasto Total (R$)',
+              data: topProds.map(p => p.spend),
+              backgroundColor: c.color,
+              borderRadius: 5,
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              title: { display: true, text: 'Top Produtos na Categoria' },
+              tooltip: { callbacks: { label: (ctx) => brl(ctx.parsed.x) } }
+            },
+            scales: { x: { beginAtZero: true, ticks: { callback: v => 'R$ ' + v } } }
+          }
+        });
+
+        drillLineChart = new Chart(document.getElementById('drillLineChart'), {
+          type: 'line',
+          data: {
+            labels: DATA.month_labels,
+            datasets: [
+              {
+                label: c.name,
+                data: c.monthly,
+                borderColor: c.color,
+                backgroundColor: c.color + '25',
+                fill: true,
+                tension: 0.25,
+                borderWidth: 2.5,
+              },
+              {
+                label: 'Média Mensal',
+                data: DATA.month_labels.map(() => c.avg_monthly),
+                borderColor: '#64748b',
+                borderDash: [5, 5],
+                pointRadius: 0,
+                borderWidth: 1.8,
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              title: { display: true, text: 'Evolução Mensal da Categoria' },
+              tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${brl(ctx.parsed.y)}` } }
+            },
+            scales: { y: { beginAtZero: true, ticks: { callback: v => 'R$ ' + v } } }
+          }
+        });
+      }
+
+      document.getElementById('drill-table-wrap').innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Produto Agrupado</th>
+              <th class="num">Compras</th>
+              <th class="num">Qtd Unid./Kg</th>
+              <th class="num">Gasto Total</th>
+              <th class="num">% na Categoria</th>
+              <th>Destaque</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${c.products.map(p => `
+              <tr>
+                <td><strong>${esc(p.produto)}</strong></td>
+                <td class="num">${p.purchases}</td>
+                <td class="num">${Number(p.qty).toLocaleString('pt-BR')}</td>
+                <td class="num"><strong>${brl(p.spend)}</strong></td>
+                <td class="num">${pct(p.share_of_cat * 100)}</td>
+                <td>${p.is_standout ? '<span class="badge badge-amber">Líder dominante</span>' : '—'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+
+      if (scrollToPanel) {
+        document.getElementById('drilldown-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    const drillSel = document.getElementById('drill-select');
+    drillSel.innerHTML = DATA.categories.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+    drillSel.addEventListener('change', (e) => selectCategory(e.target.value, false));
+
+    document.getElementById('cat-cards-grid').addEventListener('click', (e) => {
+      const card = e.target.closest('.cat-card');
+      if (card) selectCategory(card.dataset.cat, true);
+    });
+    document.getElementById('heatmap-container').addEventListener('click', (e) => {
+      const row = e.target.closest('tr[data-cat]');
+      if (row) selectCategory(row.dataset.cat, true);
+    });
+
+    selectCategory(selectedCategory, false);
+
+    // 4. Grandes variações
+    document.getElementById('spike-grid').innerHTML = DATA.category_spikes.map(s => `
+      <div class="spike-card" style="border-left-color:${s.color}">
+        <div class="spike-head">
+          <strong>${esc(s.category)} · ${esc(s.month_label)}</strong>
+          <span class="badge badge-amber">${s.ratio.toFixed(1).replace('.', ',')}× a média</span>
+        </div>
+        <div style="font-size:13px;">
+          Gasto de <strong>${brl(s.value)}</strong> vs média de ${brl(s.avg)}
+          <span style="color:var(--red); font-weight:600;">(+${brl(s.excess)})</span>
+        </div>
+        <div class="spike-drivers">
+          <strong>O que puxou:</strong> ${s.top_drivers.map(d => `${esc(d.produto)} (${brl(d.spend)})`).join(' · ')}
+        </div>
+      </div>
+    `).join('');
+
+    document.getElementById('mom-swings-wrap').innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Transição</th>
+            <th class="num">Anterior → Atual</th>
+            <th class="num">Variação</th>
+            <th>Principais Motores</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${DATA.mom_swings.map(sw => {
+            const cls = sw.diff >= 0 ? 'badge-red' : 'badge-green';
+            const sign = sw.diff >= 0 ? '+' : '';
+            return `
+              <tr>
+                <td><strong>${esc(sw.prev_label)} → ${esc(sw.month_label)}</strong></td>
+                <td class="num">${brl(sw.prev_val)} → ${brl(sw.cur_val)}</td>
+                <td class="num"><span class="badge ${cls}">${sign}${pct(sw.pct)} (${sign}${brl(sw.diff)})</span></td>
+                <td>${sw.drivers.map(d => `${esc(d.category)} (${d.delta >= 0 ? '+' : ''}${brl(d.delta)})`).join('; ')}</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+
+    document.getElementById('top-receipts-wrap').innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Data</th>
+            <th>Estabelecimento</th>
+            <th class="num">Itens</th>
+            <th class="num">Valor Líq.</th>
+            <th>Principais Itens</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${DATA.top_receipts.map(r => `
+            <tr>
+              <td style="white-space:nowrap;">${esc(r.data)}</td>
+              <td><strong>${esc(r.emitente.replace(' Comercio E Industria Ltda', ''))}</strong><br><span style="color:var(--muted); font-size:11px;">NFC-e ${esc(r.numero_nota)}</span></td>
+              <td class="num">${r.qtd_itens}</td>
+              <td class="num"><strong>${brl(r.valor_csv)}</strong></td>
+              <td style="font-size:11.5px;">${r.top_items.map(t => `${esc(t.produto)} (${brl(t.val)})`).join(', ')}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+
+    // 5. Variações de preço unitário
+    const priceSel = document.getElementById('price-select');
+    priceSel.innerHTML = DATA.price_variations.map((p, idx) =>
+      `<option value="${idx}">${esc(p.descricao)} (${esc(p.unidade)}) — +${pct(p.pct_var)}</option>`
+    ).join('');
+
+    let priceChart = null;
+    function renderPriceChart(idx) {
+      const item = DATA.price_variations[idx];
+      if (!item) return;
+      document.querySelectorAll('#price-table-wrap tr[data-pidx]').forEach(tr => {
+        tr.classList.toggle('selected-row', Number(tr.dataset.pidx) === Number(idx));
+      });
+      if (!hasChart) return;
+      if (priceChart) priceChart.destroy();
+      priceChart = new Chart(document.getElementById('priceHistoryChart'), {
+        type: 'line',
+        data: {
+          labels: item.history.map(h => h.data),
+          datasets: [{
+            label: `${item.descricao} (R$/${item.unidade})`,
+            data: item.history.map(h => h.price),
+            borderColor: '#dc2626',
+            backgroundColor: 'rgba(220, 38, 38, 0.12)',
+            fill: true,
+            tension: 0.2,
+            borderWidth: 2.5,
+            pointRadius: 4,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            tooltip: { callbacks: { label: (ctx) => `${brl(ctx.parsed.y)} / ${item.unidade}` } }
+          },
+          scales: {
+            y: { beginAtZero: false, ticks: { callback: v => 'R$ ' + Number(v).toFixed(2).replace('.', ',') } }
+          }
+        }
+      });
+    }
+
+    document.getElementById('price-table-wrap').innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Produto (Descrição Nota)</th>
+            <th class="num">Compras</th>
+            <th class="num">Mínimo</th>
+            <th class="num">Máximo</th>
+            <th class="num">Variação</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${DATA.price_variations.map((p, idx) => `
+            <tr class="clickable" data-pidx="${idx}">
+              <td><strong>${esc(p.descricao)}</strong><br><span style="color:var(--muted); font-size:11px;">${esc(p.produto)} · ${esc(p.unidade)}</span></td>
+              <td class="num">${p.count}</td>
+              <td class="num">${brl(p.min_price)}</td>
+              <td class="num">${brl(p.max_price)}</td>
+              <td class="num"><span class="badge badge-red">+${pct(p.pct_var)}</span></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+
+    priceSel.addEventListener('change', (e) => renderPriceChart(e.target.value));
+    document.getElementById('price-table-wrap').addEventListener('click', (e) => {
+      const row = e.target.closest('tr[data-pidx]');
+      if (!row) return;
+      priceSel.value = row.dataset.pidx;
+      renderPriceChart(row.dataset.pidx);
+    });
+    if (DATA.price_variations.length) renderPriceChart(0);
+
+    // 6. Explorador completo com sparkline SVG
+    const catFilter = document.getElementById('prod-cat-filter');
+    catFilter.innerHTML += DATA.categories.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+
+    let prodSort = { key: 'valor_total_gasto', dir: -1 };
+
+    function sparklineSvg(vals) {
+      const w = 110, h = 24, pad = 2;
+      const mx = Math.max(...vals, 0.01);
+      const pts = vals.map((v, i) => {
+        const x = pad + (i / (vals.length - 1)) * (w - pad * 2);
+        const y = h - pad - (v / mx) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="#2563eb" stroke-width="1.8" points="${pts}"/></svg>`;
+    }
+
+    function renderAllProducts() {
+      const q = document.getElementById('prod-search').value.trim().toLowerCase();
+      const cf = catFilter.value;
+      const filtered = DATA.all_products
+        .filter(p => (!cf || p.categoria === cf) && (!q || p.produto.toLowerCase().includes(q) || p.descricoes.toLowerCase().includes(q)))
+        .sort((a, b) => {
+          const av = a[prodSort.key], bv = b[prodSort.key];
+          return typeof av === 'string' ? av.localeCompare(bv) * prodSort.dir : (av - bv) * prodSort.dir;
+        });
+
+      document.getElementById('prod-count-badge').textContent = `${filtered.length} produtos`;
+
+      document.getElementById('all-products-wrap').innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="produto">Produto Agrupado</th>
+              <th class="sortable" data-sort="categoria">Categoria</th>
+              <th class="sortable num" data-sort="qtd_compras">Compras</th>
+              <th class="sortable num" data-sort="valor_total_gasto">Gasto Total</th>
+              <th class="sortable num" data-sort="percentual">%</th>
+              <th>Tendência Jan–Nov</th>
+              <th>Descrições Agrupadas nas Notas</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filtered.map(p => `
+              <tr>
+                <td><strong>${esc(p.produto)}</strong></td>
+                <td>${esc(p.categoria)}</td>
+                <td class="num">${p.qtd_compras}</td>
+                <td class="num"><strong>${brl(p.valor_total_gasto)}</strong></td>
+                <td class="num">${pct(p.percentual)}</td>
+                <td>${sparklineSvg(p.monthly)}</td>
+                <td style="font-size:11.5px; color:var(--muted); max-width:420px;">${esc(p.descricoes)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    document.getElementById('prod-search').addEventListener('input', renderAllProducts);
+    catFilter.addEventListener('change', renderAllProducts);
+    document.getElementById('all-products-wrap').addEventListener('click', (e) => {
+      const th = e.target.closest('th[data-sort]');
+      if (!th) return;
+      const key = th.dataset.sort;
+      if (prodSort.key === key) prodSort.dir *= -1;
+      else prodSort = { key, dir: key === 'produto' || key === 'categoria' ? 1 : -1 };
+      renderAllProducts();
+    });
+    renderAllProducts();
+  </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Dados pessoais, chaves fiscais originais e HTMLs brutos da SEFAZ RS
+/notas_html/
+/Nota Fiscal Gaúcha.csv
+/itens_comprados.csv
+/itens_agrupados.csv
+/notas_resumo.csv
+/produtos_agrupados_resumo.csv
+/compras_2026.xlsx
+
+# Relatório específico não publicado
+/analise_periodo_economia_2026.html
+
+# Ambiente Python e sistema
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+Thumbs.db
