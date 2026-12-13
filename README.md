@@ -2,6 +2,8 @@
 
 Pipeline completo em Python para **baixar automaticamente NFC-e na SEFAZ RS** a partir do CSV exportado do programa **Nota Fiscal Gaúcha**, extrair cada item comprado, **agrupar variações de nomes de produtos** (ex.: `REFR COCA COLA`, `REFR PEPSI TWIST`, `BIPACK CCOFT` → `Refrigerante`) e gerar **relatórios interativos em HTML** e **planilha Excel formatada**.
 
+<img width="800" height="508" alt="tomate_var" src="https://github.com/user-attachments/assets/c0a206ad-cbf0-4475-b21d-2eb4ec48e557" />
+
 ---
 
 ## O que foi feito
